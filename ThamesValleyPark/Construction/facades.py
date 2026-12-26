@@ -504,6 +504,7 @@ class Office:
             for k,(a,b) in enumerate(segments(-theta,theta,12)):
                 for j,(lo,hi) in enumerate([(0,3.81),(3.81,5.22),(5.22,8.32),(8.32,9.53),(9.53,12.31),(12.31,13.49),(13.49,15.71)]):
                     solid=j%2==1
+                    if j<=2 and 3<=k<9:continue
                     R=rr if solid else rr-.22
                     A=arc(a,R);B=arc(b,R)
                     shell.face('Pearl %d'%rng.randint(0,7) if solid else 'Vision %d'%rng.randrange(4),(*A,lo),(*B,lo),(*B,hi),(*A,hi))
@@ -514,13 +515,28 @@ class Office:
                         for z in (lo,hi):
                             shell.face('Soffit',(*A,z),(*B,z),(*arc(b,R-.8),z),(*arc(a,R-.8),z),flip=z==lo)
                 shell.face('Atrium',(*arc(a,rr-.22),15.71),(*arc(b,rr-.22),15.71),(*arc(b,rr-.22),16.73),(*arc(a,rr-.22),16.73))
+            # Glazing is recessed below the drum, between the two short returns.
+            w=rr*sin(theta*.5)
+            glasswall(shell,detail,rng,-w,w,.022,.08,8.25,5,4,'Atrium')
+            for k in [-1,1]:
+                a=k*theta*.5
+                x,y=arc(a,rr)
+                shell.box('Spandrel',x-.066,y,.02,x+.066,.14,8.41)
+                detail.cyl('Steel',x,y,0,8.41,.087)
+                shell.box('Pearl 3',x-.10,y,3.81,x+.10,.08,5.22)
+            # A thin, curved overhanging cap projects beyond the principal roof.
+            for a,b in segments(-6.73,6.73,18):
+                def high(x):return 17.96-1.12*(x/6.73)**2
+                shell.face('Fascia',(a,-3.19,high(a)),(b,-3.19,high(b)),(b,.38,high(b)),(a,.38,high(a)))
+                detail.bar('Fascia',(a,-3.19,high(a)),(b,-3.19,high(b)),.135,.139)
+                detail.bar('Slate',(a,-3.15,high(a)-.08),(a,.36,high(a)-.08),.066,.108)
             for x in (-3.08,3.08):
                 detail.cyl('Steel',x,.33,15.4,22.15,.062,8,.04)
                 detail.ellip('Zinc',x,.33,22.18,.11,.11,.11,8,4)
-            over.box('Balustrade',-3.05,-4.091,3.43,3.05,-.67,3.5)
+            over.box('Balustrade',-3.05,-4.091,3.43,3.05,.21,3.5)
             for x in [-2.95,-1.34,1.34,2.95]:
-                detail.bar('Steel',(x,-4.02,3.33),(x,-1.,3.33),.068,.136)
-            self.doors(-2.19,4.6)
+                detail.bar('Steel',(x,-4.02,3.33),(x,.15,3.33),.068,.136)
+            self.doors(-.15,4.6)
     def platform(self):
         i=self.i; f=self.f;r=self.r
         floor=self.part('Entrance / Forecourt and steps')
@@ -562,16 +578,21 @@ class Office:
             ramp=floor.at(aa,-1.47,0,k*pi/2)
             yend=abs(bb-aa)
             sloped(ramp,'Flag',-1.24,1.24,0,-yend,.022,z,.235)
+            for xx in (-1.207,1.207):
+                ramp.face('Granite',(xx,0,.02),(xx,-yend,z-.01),(xx,-yend,z-1.65),(xx,0,-1.65))
             for y in (-2.591,-.435):
                 handrail(trim,(aa,y,.021),(bb,y,z),1.01,1.47,2)
             handrail(trim,(k*(w+.41),S,.036),(k*(g+.4),S,.036),1.01,1.5,2)
         # Clear pedestrian axis from the gap in parking to the main doors.
-        end={1:-39.2,2:-39.6,3:-37.5,4:-37.2,5:-37.92}[i]
+        end=v-2.44
         def pav(y,x):
-            return lerp(level+.012,ground(*f.xy(x,y))-f.z+.135,clamp((v-y)/3.95))
+            return lerp(level+.012,ground(*f.xy(x,y))-f.z+.023,clamp((v-y)/2.44))
         for y,Y in segments(end,v+.001,round(v-end),.009):
             for a,b in segments(-1.812,1.812,4,.007):
                 floor.face('Flag',(a,y,pav(y,a)),(b,y,pav(y,b)),(b,Y,pav(Y,b)),(a,Y,pav(Y,a)))
+                if abs(a)>1.77 or abs(b)>1.77:
+                    x=a if a<0 else b
+                    floor.face('Granite',(x,y,pav(y,x)),(x,Y,pav(Y,x)),(x,Y,pav(Y,x)-.385),(x,y,pav(y,x)-.385))
         for x in [-2.02,2.02]:
             a=ground(*f.xy(x,v-1.22))-f.z+.06
             trim.cyl('Graphite',x,v-1.22,a,a+.74,.087)

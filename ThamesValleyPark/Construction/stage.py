@@ -10,7 +10,7 @@ from mathutils import Vector, Euler
 ROOT=Path(__file__).resolve().parent
 WORK=ROOT/'.work'
 sys.path.insert(0,str(ROOT))
-from finishes_blender import generate,rig
+from finishes_blender import generate,rig,air
 from palette import finishes
 
 def args():
@@ -20,6 +20,7 @@ def args():
     p.add_argument('--check',nargs='*',type=int)
     p.add_argument('--samples',type=int,default=6)
     p.add_argument('--width',type=int,default=960)
+    p.add_argument('--winter',action='store_true')
     p.add_argument('--validate',action='store_true')
     return p.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
 
@@ -30,6 +31,8 @@ scene.name='Thames Valley Park'
 scene.unit_settings.system='METRIC'
 scene.unit_settings.length_unit='METERS'
 scene['Datum']='OSGB36 / British National Grid. Origin E 474700, N 174200, elevation 42 m ODN'
+scene['Summer foliage']=0.0 if opts.winter else 1.0
+scene.id_properties_ui('Summer foliage').update(min=0.,max=1.,description='Set to zero to see the branching of the deciduous trees')
 scene['Site']='Thames Valley Park, Reading'
 scene['Credit']='Map data © OpenStreetMap contributors. LiDAR © Environment Agency. See References.'
 scene.render.engine='CYCLES'
@@ -51,7 +54,8 @@ scene.cycles.max_bounces=5
 scene.cycles.diffuse_bounces=2
 scene.cycles.glossy_bounces=3
 scene.cycles.transmission_bounces=4
-scene.cycles.transparent_max_bounces=16
+# Preserve visibility through layered, bare twigs along the western boundary.
+scene.cycles.transparent_max_bounces=88
 scene.cycles.sample_clamp_indirect=4
 scene.cycles.blur_glossy=.38
 scene.view_settings.view_transform='AgX'
@@ -202,7 +206,13 @@ def diagnostics():
     scene.cycles.adaptive_threshold=.075
     scene.cycles.max_bounces=3
     scene.cycles.diffuse_bounces=1
+    from views import TEST
     for k in opts.check:
+        if k in TEST:
+            scene.camera=cam('Study %d'%k,*TEST[k])
+            scene.render.filepath=str(WORK/f'proof{k}.png')
+            bpy.ops.render.render(write_still=True)
+            continue
         i=k%10;view=k//10;x,y,z,angle=frames[i]
         a=math.radians(angle);u=math.cos(a);v=math.sin(a)
         def point(p):return x+u*p[0]-v*p[1],y+v*p[0]+u*p[1],z+p[2]
@@ -212,18 +222,30 @@ def diagnostics():
           ((37,-48,32),(0,13,8.4),33),
           ((-57,79,36),(0,21,9),30),
           ((-3,-10,2.2),(0,2,3.4),24),
-          ((0,-62,6.5),(0,0,7.2),39)][view]
+          ((0,-62,6.5),(0,0,7.2),39),
+          ((-15.3,-14.7,1.66),(-14.7,-3.34,3.1),25),
+          ((-9.7,-14.5,2.71),(-12.7,-4.5,1.31),53)][view]
         scene.camera=cam('Check %d'%k,point(at),point(aim),lens)
         scene.render.filepath=str(WORK/f'proof{k}.png')
         bpy.ops.render.render(write_still=True)
 
 rig(scene,collection('00 | Views and light'))
+air(scene)
 available=load()
 print('Blender scene:',len(bpy.data.objects),'objects,',len(bpy.data.materials),'materials',flush=True)
 if opts.check:diagnostics()
 if opts.out:
     path=opts.out.resolve();path.parent.mkdir(exist_ok=True,parents=True)
+    from animate import make_film, motion, presentation
+    make_film(scene,cam)
+    motion(scene,add,prototypes)
+    presentation(scene)
     scene.render.use_persistent_data=False
+    scene.render.threads_mode='AUTO'
+    bpy.ops.file.pack_all()
+    for so in bpy.data.sounds:
+        if so.filepath:
+            so.filepath='//'+os.path.relpath(bpy.path.abspath(so.filepath),path.parent)
     bpy.context.preferences.filepaths.save_version=0
     for im in bpy.data.images:
         if im.source=='FILE' and im.filepath:

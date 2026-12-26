@@ -190,3 +190,16 @@ def shp_boundary(t):
             if (j,i) in edges:del edges[(j,i)]
             else:edges[(i,j)]=1
     return zip(*edges.keys()) if edges else ((),())
+
+def indexed(d,vertices,triangles,material):
+    """Fast path for the triangulated ground and survey meshes."""
+    b=d.b
+    assert d.f is WORLD and b.tex is None
+    n=len(b.vert)//3
+    b.vert.frombytes(np.asarray(vertices,dtype=np.float32).tobytes())
+    T=np.asarray(triangles,dtype=np.int32)
+    b.loop.frombytes((T+n).tobytes())
+    b.size.frombytes(np.full(len(T),3,dtype=np.int32).tobytes())
+    m=(np.full(len(T),codes[material],np.uint16) if isinstance(material,str) else np.asarray(material,dtype=np.uint16))
+    assert len(m)==len(T)
+    b.mat.frombytes(m.tobytes())

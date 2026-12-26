@@ -28,7 +28,11 @@ LIFT=.047
 @lru_cache(None)
 def grids():
     a=np.load(DATA/'relief.npz')
-    return {k:a[k].astype(np.float32)*.01-42 for k in a.files}
+    from scipy.ndimage import gaussian_filter
+    d={k:a[k].astype(np.float32)*.01-42 for k in a.files}
+    # Suppress isolated kerb and vegetation samples within the original DTM.
+    d['site']=gaussian_filter(d['site'],1.25)
+    return d
 def interp(a,x,y):
     iy=int(y);ix=int(x);u=x-ix;v=y-iy
     if min(iy,ix)<0 or ix+1>=a.shape[1] or iy+1>=a.shape[0]:
@@ -48,3 +52,11 @@ def ground(x,y):
         if d>=50:return z
         return lerp(interp(g['region'],(x+4700)/10,(y+1300)/10),z,d/50)
     return interp(g['region'],(x+4700)/10,(y+1300)/10)
+
+@lru_cache(None)
+def lodge_axes():
+    """Long axis points from the forecourt towards the rear parking."""
+    p=way(1504095451)
+    centre=Polygon(p).centroid
+    a,b=p[:2]
+    return Frame(centre.x,centre.y,0,atan2(b[1]-a[1],b[0]-a[0]))

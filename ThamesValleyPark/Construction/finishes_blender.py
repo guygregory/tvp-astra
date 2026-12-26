@@ -142,6 +142,11 @@ def generate(name):
             shader=mix
     if kind in ('paint','sign'):
         settings.update({'Coat Weight':.43,'Coat Roughness':.16})
+    if kind=='sign':
+        # Keep the high-reflectance acrylic legible in deep canopy shade.
+        settings['Emission Color']=color
+        settings['Emission Strength']=.316 if name=='MS white' else .236
+        mat.cycles.emission_sampling='NONE'
     if kind=='water':
         settings.update({'Metallic':.43,'IOR':1.333,'Coat Weight':.68,'Coat Roughness':.063})
         pos=g.node('NewGeometry',-1430,120)
@@ -175,23 +180,114 @@ def generate(name):
         mix.inputs[0].default_value=.22 if kind=='leaf' else .113
         g.link(p,mix,0,1);g.link(back,mix,0,2)
         shader=mix
+        if kind=='shrub':
+            coord=g.node('NewGeometry',-1513,231)
+            scale=g.node('VectorMath',-1279,216,operation='SCALE')
+            scale.inputs['Scale'].default_value=.714
+            tex=g.img(-1000,213,ASSETS/'Surfaces'/'hedge.jpg',label='Individual leaves')
+            tex.projection='BOX';tex.projection_blend=.133
+            g.link(coord,scale,'Position');g.link(scale,tex)
+            tint=g.node('VectorMath',-539,197,operation='MULTIPLY')
+            tint.inputs[1].default_value=tuple(c*2.38 for c in color[:3])
+            g.link(tex,tint)
+            g.link(tint,p,0,'Base Color');g.link(tint,back,0,'Color')
+            bump=g.node('Bump',-466,-66)
+            bump.inputs['Distance'].default_value=.014;bump.inputs['Strength'].default_value=.427
+            g.link(tex,bump,0,'Height');g.link(bump,p,'Normal','Normal')
         if kind=='leaf' and (ASSETS/'Surfaces'/'canopy.png').is_file():
             tex=g.img(-1070,490,ASSETS/'Surfaces'/'canopy.png',label='Summer foliage')
             tint=g.node('VectorMath',-680,435,operation='MULTIPLY')
             tint.inputs[1].default_value=tuple(c*2.2 for c in color[:3])
             g.link(tex,tint)
-            g.link(tint,p,0,'Base Color');g.link(tint,back,0,'Color')
-            mask=g.node('Math',-677,203,'Leaf mask',operation='GREATER_THAN')
-            mask.inputs[1].default_value=.38
-            g.link(tex,mask,'Alpha');g.link(mask,p,0,'Alpha')
+            wood=g.img(-1070,145,ASSETS/'Surfaces'/'twigs.png',True,label='Winter branch mask')
+            season=g.node('Value',-1096,740,'Foliage')
+            season.outputs[0].default_value=bpy.context.scene.get('Summer foliage',1.)
+            curve=season.outputs[0].driver_add('default_value')
+            variable=curve.driver.variables.new()
+            variable.name='foliage'
+            dst=variable.targets[0]
+            dst.id_type='SCENE'
+            dst.id=bpy.context.scene
+            dst.data_path='["Summer foliage"]'
+            curve.driver.expression='foliage'
+            pigment=g.node('MixRGB',-377,619,'Wood and leaves')
+            pigment.inputs[1].default_value=to_linear('53443c')
+            g.link(season,pigment,0,0)
+            g.link(tint,pigment,0,2)
+            g.link(pigment,p,0,'Base Color')
+            g.link(pigment,back,0,'Color')
+            mask=g.node('Math',-295,247,'Leaf mask',operation='GREATER_THAN')
+            mask.inputs[1].default_value=.303
+            joined=g.node('MixRGB',-625,158,'Deciduous canopy')
+            g.link(season,joined,0,0)
+            g.link(wood,joined,0,1)
+            g.link(tex,joined,'Alpha',2)
+            # Bias the leaf normals upwards to represent the diffuse underside of a cluster.
+            normal=g.node('NewGeometry',-1180,-96)
+            sky=g.node('VectorMath',-917,-117,'Skylight bias',operation='ADD')
+            sky.inputs[1].default_value=(0.,0.,1.342)
+            norm=g.node('VectorMath',-685,-142,operation='NORMALIZE')
+            g.link(normal,sky,'Normal');g.link(sky,norm)
+            g.link(norm,p,0,'Normal');g.link(norm,back,0,'Normal')
+            settings['Specular IOR Level']=.075
+            g.link(joined,mask,0,0);g.link(mask,p,0,'Alpha')
             # Alpha must mask the translucent component too.
             trans=g.node('BsdfTransparent',315,692)
             cut=g.node('MixShader',556,498)
             out.location=(796,340)
             g.link(mask,cut);g.link(trans,cut,0,1);g.link(mix,cut,0,2)
             shader=cut
+    if kind in ('leaf','shrub','copse','bark') or name=='Twig':
+        # Approximate light scattered within a leaf cluster at finite path
+        # depth. Keep it local to the foliage and out of the light sampler.
+        pigment=p.inputs['Base Color']
+        if pigment.is_linked:
+            g.tree.links.new(pigment.links[0].from_socket,p.inputs['Emission Color'])
+        else:settings['Emission Color']=color
+        settings['Emission Strength']=.125 if kind=='leaf' else .075
+        mat.cycles.emission_sampling='NONE'
     if a['emission']:
         settings['Emission Color']=color;settings['Emission Strength']=a['emission']*(.12 if kind=='lamp' else .68)
     for k,v in settings.items():p.inputs[k].default_value=v
     g.link(shader,out)
     return mat
+
+def air(scene):
+    """A light veil of summer haze at a distance. Depth is in metres.
+    The sky environment has its own atmospheric scattering.
+    """
+    scene.use_nodes=True
+    scene.view_layers[0].use_pass_z=True
+    tree=scene.node_tree
+    nodes=tree.nodes;nodes.clear()
+    def node(name,x,y,label):
+        n=nodes.new('CompositorNode'+name)
+        n.location=(x,y);n.label=label
+        return n
+    source=node('RLayers',-997,250,'Thames Valley Park')
+    def op(which,x,y,port,num,label):
+        n=node('Math',x,y,label)
+        n.operation=which;n.inputs[1].default_value=num
+        tree.links.new(port,n.inputs[0])
+        return n.outputs[0]
+    dt=source.outputs['Depth']
+    fog=op('SUBTRACT',-735,60,dt,48.,'Near limit')
+    fog=op('MAXIMUM',-735,-100,fog,0.,'Foreground')
+    fog=op('MULTIPLY',-546,104,fog,.000456,'Visibility range')
+    fog=op('POWER',-546,-58,fog,1.62,'Falloff')
+    fog=op('MULTIPLY',-349,-105,fog,-1.,'Extinction')
+    fog=op('EXPONENT',-349,64,fog,0,'Transmission')
+    sky=op('LESS_THAN',-528,-242,dt,11650.,'Keep the sky')
+    veil=node('Math',-165,69,'Optical depth')
+    veil.operation='SUBTRACT';veil.use_clamp=True
+    tree.links.new(sky,veil.inputs[0]);tree.links.new(fog,veil.inputs[1])
+    mix=node('MixRGB',29,253,'Aerial perspective')
+    mix.inputs[2].default_value=(.447,.549,.721,1.)
+    feather=node('Blur',47,-42,'Depth feather')
+    feather.filter_type='GAUSS'
+    feather.inputs['Size'].default_value=(1.5,1.5)
+    tree.links.new(veil.outputs[0],feather.inputs[0])
+    tree.links.new(feather.outputs[0],mix.inputs[0])
+    tree.links.new(source.outputs[0],mix.inputs[1])
+    out=node('Composite',276,268,'Beauty')
+    tree.links.new(mix.outputs[0],out.inputs[0])
