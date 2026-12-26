@@ -1,13 +1,14 @@
 // Shared Three.js scene and camera with a second renderer for browsers
 // without hardware acceleration. The freestanding module has no imports.
 import { Vector3 } from './vendor/engine.js';
+import { offices } from './offices.js';
 import { kinds,tiles } from './shaders.js';
 
 const shadowSize=1536, capacity=1200000;
 const frame=(exe,location,array)=>new Float32Array(exe.memory.buffer,location,array.length).set(array);
 
 export async function software(canvas){
-    const r=await fetch('./portable.wasm');
+    const r=await fetch('./portable.wasm?v=3');
     if(!r.ok)throw Error('Software graphics unavailable');
     const {instance}=await WebAssembly.instantiate(await r.arrayBuffer());
     return new Portable(canvas,instance.exports);
@@ -50,6 +51,7 @@ class Portable {
     }
     prepare(maps,plan,light){
         this.light=light;
+        this.storeys=offices.flatMap(({ceilings,on})=>[...ceilings,...on]);
         const palette=[];
         for(const [,color,kind,rough,metal,map,scale] of plan.materials){
             for(let i=0;i<6;i+=2)palette.push((Number.parseInt(color.slice(i,i+2),16)/255)**2);
@@ -87,7 +89,7 @@ class Portable {
             u.leaf.value,u.autumn.value,u.snow.value,u.obscurity.value,u.wet.value,u.lamps.value,
             u.beams.value,u.parked.value,u.time.value,u.arm.value.x,u.arm.value.y,
             u.sandId.value,u.plinthId.value,u.panelId.value,u.glassId.value,
-            ...pair(u.carA.value,0),...pair(u.carB.value,1)
+            ...pair(u.carA.value,0),...pair(u.carB.value,1),u.railingId.value,...this.storeys
         ];
         frame(gl,this.state,state);
         world.root.updateMatrixWorld(true);
@@ -114,7 +116,8 @@ class Portable {
             if(repeated)frame(gl,this.placements,mesh.instanceMatrix.array.subarray(0,n*16));
             const actor=mesh.material===this.light.crown?1:mesh.material===this.light.plant?2:
                 mesh===world.vehicles[0]?3:mesh===world.vehicles[1]?4:0;
-            gl.draw(count,...record,this.model,repeated?this.placements:0,n,actor);
+            const office=mesh.material.userData.office||0;
+            gl.draw(count,...record,this.model,repeated?this.placements:0,n,actor|(office<<8));
             triangles+=n*count;
             calls++;
         };

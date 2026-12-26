@@ -75,7 +75,8 @@ export class World {
             const g=geometry(name==='Crown'?this.fountain:part);
             if(name===plan.car.body || name===plan.car.wheel){this.library.set(name,g);continue;}
             if(poses.has(name)){this.library.set(name,name.startsWith('far-')?crown(this.plan,name):g);continue;}
-            const material=spray.test(name)?light.spray:['terrain','valley'].includes(name)?light.earth:light.normal;
+            const material=spray.test(name)?light.spray:['terrain','valley'].includes(name)?light.earth:
+                light.offices.get(name)??light.normal;
             // Use the botanical shader for the aerial grove's cutout leaves.
             const mesh=name==='filmGrove'?new T.InstancedMesh(g,light.plant,1):new T.Mesh(g,material);
             this.root.add(mesh);

@@ -1,5 +1,6 @@
 import { woodVertex,woodFragment } from './woodland.js';
 import * as T from './vendor/engine.js';
+import { offices } from './offices.js';
 import { clamp, ease } from './motion.js';
 import { kinds, tiles, vertex, fragment, skyVertex, skyFragment, shadowVertex, shadowFragment } from './shaders.js';
 
@@ -63,7 +64,7 @@ export class Lighting {
             carA:uniform(new T.Vector4()),carB:uniform(new T.Vector4()),axle:uniform(new T.Vector2()),
             brake:uniform(new T.Vector2()),beams:uniform(0),arm:uniform(new T.Vector2()),parked:uniform(1),
             sandId:uniform(id('Sun-dried grass')),columnId:uniform(id('Road light')),
-            glassId:uniform(id('Atrium')),timberId:uniform(id('Weathered oak')),
+            railingId:uniform(id('Balustrade')),glassId:uniform(id('Atrium')),timberId:uniform(id('Weathered oak')),
             plinthId:uniform(id('Satin plinth')),panelId:uniform(id('Monument panel')),
             screen:uniform(768)
         };
@@ -80,7 +81,8 @@ export class Lighting {
         });
         const material=(layer=0,actor=0,transparent=false)=>{
             const m=new T.ShaderMaterial({
-                uniforms:{...this.u,layer:uniform(layer),actor:uniform(actor)},
+                uniforms:{...this.u,layer:uniform(layer),actor:uniform(actor),
+                    ceilings:uniform(new T.Vector4(0,0,0,0)),lightsOn:uniform(new T.Vector4(0,0,0,0))},
                 vertexShader:vertex,fragmentShader:fragment,defines:lite?{LITE:1}:{},
                 side:T.DoubleSide,transparent,depthWrite:!transparent
             });
@@ -98,6 +100,13 @@ export class Lighting {
         this.plantDepth=botanical(false,true);
         this.crownDepth=botanical(true,true);
         this.normal=material();
+        this.offices=new Map(offices.map(({mesh,ceilings,on},i)=>{
+            const m=material();
+            m.uniforms.ceilings.value.fromArray(ceilings);
+            m.uniforms.lightsOn.value.fromArray(on);
+            m.userData.office=i+1;
+            return [mesh,m];
+        }));
         this.earth=material(1);
         this.cars=[material(0,1),material(0,2)];
         this.spray=material(0,0,true);

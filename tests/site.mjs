@@ -6,6 +6,7 @@ import {gunzipSync} from 'node:zlib';
 import {DURATION,filmFrame,filmShot,aerialShot,traffic,pose,angle,edgeDistance,terrain,toWeb} from '../docs/motion.js';
 import {Navigation} from '../docs/navigation.js';
 import {Fountain} from '../docs/fountain.js';
+import {offices} from '../docs/offices.js';
 import {Box3,Euler,Raycaster,Vector3} from '../docs/vendor/engine.js';
 import {atmosphere,sunshine,Weather} from '../docs/weather.js';
 
@@ -563,6 +564,21 @@ test('Cinematic excludes the empty car parks even on a wide phone',()=>{
     nav.stop();
     assert.ok(camera.projectionMatrix.elements[0]<nav.lens/18);
     nav.controls.dispose();
+});
+test('night lighting follows the actual floor elevations and keeps B2 and B3 dark',()=>{
+    assert.equal(offices.length,5);
+    const bases=[-.03,.50,1,1.15,.28];
+    for(const [index,{mesh,ceilings,on}] of offices.entries()){
+        assert.equal(mesh,'office'+(index+1));
+        const part=geometry.find(g=>g.name===mesh);
+        assert.ok(part && part.palette.some(i=>project.materials[i][2]==='interior'));
+        const levels=index<3?[4.05,8.1,12.15,15.41]:[4.04,8.08,12.11,15.98];
+        assert.equal(ceilings.length,levels.length);
+        levels.forEach((z,k)=>closeto(ceilings[k],bases[index]+z));
+        assert.deepEqual(on,[[1,0,0,0],[0,0,0,0],[0,0,0,0],[1,0,0,0],[1,0,0,0]][index]);
+    }
+    assert.equal(day.lamps,0);
+    assert.equal(night.lamps,1);
 });
 test('sparse traffic by day and closed, empty lanes after sunset',()=>{
     for(let i=0;i<252;i++){

@@ -13,6 +13,7 @@ typedef struct { float z; u32 normal, stamp; } Pixel;
 typedef struct { float x,y,z,u,v; } Point;
 typedef struct { V base; float kind,rough,metal,tile,scale; } Paint;
 typedef struct { float x,y,z,dx,dz,brake; } Car;
+typedef struct { Vec4 ceilings,on; } Office;
 typedef struct {
     M eye, sunProjection;
     V sun, light, sky, mist;
@@ -20,7 +21,10 @@ typedef struct {
     float fog, wet, lamps, beam, park, t, liftA, liftB;
     float sandId, plinthId, panelId, atriumId;
     Car cars[2];
+    float railingId;
+    Office offices[5];
 } State;
+_Static_assert(sizeof(State)<=512,"Increase the renderer state buffer in portable.js");
 enum {
     SOLID,GLASS,SOLAR,CLEAR,SPANDREL,ROAD,SOIL,GRASS,SHRUB,BARK,WATER,SPRAY,SIGN,OFFICE,LAMP,
     CAR_GLASS,TAIL,HEAD,PAINT,LEAF,COPSE,BLOOM,TOWN,ROOF,LAND,DISTRICT,STATUS
@@ -314,14 +318,22 @@ static inline float roadLight(V p,Car car,float *ao){
     return s->beam*ease(1.87f,4.26f,z)*(1.f-ease(10.f,24.f,z))*(1.f-ease(.47f,1.26f,cone))/
         (1.f+.011f*z*z);
 }
+static inline float storeyLight(const Office *office,float y){
+    if(!office)return 1.f;
+    if(y<office->ceilings.x)return office->on.x;
+    if(y<office->ceilings.y)return office->on.y;
+    if(y<office->ceilings.z)return office->on.z;
+    return y<office->ceilings.w?office->on.w:0.f;
+}
 static inline V shade(V p,V ray,float distance,Pixel cell){
-    int id=cell.stamp&255,actor=cell.stamp>>16;
+    int id=cell.stamp&255,actor=(cell.stamp>>16)&255,building=cell.stamp>>24;
+    const Office *office=building?&s->offices[building-1]:0;
     Paint mat=paints[id];
     int kind=(int)mat.kind;
     V n=unorm(cell.normal);
     if(dot(n,ray)>0.f)n=times(n,-1.f);
     float ao=g(cell.stamp);
-    V base=mat.base,original=n;
+    V base=mat.base;
     int ground=kind==ROAD||kind==SOIL||kind==GRASS||kind==LAND;
     int glass=kind==GLASS||kind==SOLAR||kind==CLEAR||kind==SPANDREL||kind==CAR_GLASS||kind==DISTRICT;
     float head=0,bulb=0;
@@ -375,19 +387,21 @@ static inline V shade(V p,V ray,float distance,Pixel cell){
             float specifier=kind==SOLAR?.225f:kind==CAR_GLASS?.316f:kind==SPANDREL?.344f:.506f;
             V reflection=mul(reflectLight(ref),V3(.48f,.72f,.93f));
             lit=plus(mul(base,plus(times(ambient,.847f),times(sun,.19f))),times(reflection,(specifier+.28f*edge)*ao));
-            if(s->lamps>.01f && kind!=SOLAR && kind!=SPANDREL && kind!=CAR_GLASS){
-                int bay=(int)FLOOR((p.x*original.z-p.z*original.x+1.f)/4.36f),level=(int)FLOOR((p.y-.17f)/3.91f);
-                float occupied=random(bay,level);
-                if(occupied>.733f-.175f*s->sunset){
-                    V window=lerp(V3(.78f,.517f,.241f),V3(.653f,.756f,.95f),random(level+4,bay));
-                    float blind=1.f-ease(.86f,.96f,frac((p.y+.225f)/3.912f));
-                    lit=plus(lit,times(window,ao*s->lamps*(.23f+.185f*blind)));
+            if(s->lamps>.01f && kind!=SOLAR && kind!=SPANDREL && kind!=CAR_GLASS && id!=(int)s->railingId){
+                if(office){
+                    float height=p.y-office->ceilings.x+4.04f;
+                    float wash=.20f+.12f*ease(.15f,2.9f,height);
+                    lit=plus(lit,times(V3(1.f,.793f,.55f),ao*s->lamps*storeyLight(office,p.y)*wash));
+                }else{
+                    float level=FLOOR((p.y-.17f)/3.91f);
+                    float glow=kind==DISTRICT?(.025f+.075f*(frac(level*.618f+.37f)>=.61f)):.17f;
+                    lit=plus(lit,times(V3(1.f,.765f,.49f),s->lamps*glow*ao));
                 }
             }
         } else if(kind==PAINT)lit=plus(lit,times(reflectLight(ref),.065f+.245f*edge));
         else if(n.y>.49f)lit=lerp(times(lit,1.f-.33f*s->wet),reflectLight(ref),s->wet*(.044f+.451f*edge));
     }else if(kind==LAMP||kind==OFFICE||kind==SIGN){
-        float flux=kind==SIGN?.24f+s->lamps*.24f:kind==LAMP?2.11f*s->lamps:.48f*s->lamps;
+        float flux=kind==SIGN?.24f+s->lamps*.24f:kind==LAMP?2.11f*s->lamps:.48f*s->lamps*storeyLight(office,p.y);
         lit=plus(lit,times(base,flux));
     }else if(kind==STATUS)lit=(p.x< -121.f?s->liftB:s->liftA)>.99f?V3(.018f,1.56f,.47f):V3(1.74f,.056f,.02f);
     else if(kind==HEAD&&actor>=TRAFFIC_A)lit=plus(lit,times(base,s->beam*3.f));
