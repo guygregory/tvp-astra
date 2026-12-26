@@ -13,6 +13,7 @@ export class Navigation {
         this.ask=ask;
         this.camera=new PerspectiveCamera(48,1,NEAR,9400);
         this.lens=32;
+        this.front=0;
         this.controls=new OrbitControls(this.camera,canvas);
         Object.assign(this.controls,{
             enabled:false,minDistance:2.2,maxDistance:3150,
@@ -37,10 +38,11 @@ export class Navigation {
     }
     resize(w,h) {
         this.camera.aspect=Math.max(.28,w/Math.max(1,h));
-        this.focus(this.lens);
+        this.focus(this.lens,null,this.front);
     }
-    focus(lens,shot=null) {
+    focus(lens,shot=null,front=0) {
         this.lens=lens;
+        this.front=front;
         const a=this.camera.aspect;
         const aerial=aerialShot(shot);
         // At 400 m the neighbours' windows sit just 39 mm off the walls.
@@ -60,13 +62,22 @@ export class Navigation {
             if(shot==='Entrance')fov=Math.max(fov,2*Math.atan(10/(a*lens)));
             if(shot==='On the water')fov=Math.max(fov,2*Math.atan(10/(a*lens)));
             this.camera.fov=Math.min(94,MathUtils.radToDeg(fov));
+            if(front){
+                // Frame both wings of Building 1 from the exact title camera.
+                // Give portrait screens a little less space on either side
+                // and leave room above the bookmarks on wide phones.
+                const width=clamp(.8+.3/a,1,1.22);
+                const fit=2*Math.atan(18/(lens*Math.min(a*width,2.06)));
+                this.camera.fov=blend(this.camera.fov,MathUtils.radToDeg(fit),front);
+            }
         }
         this.camera.updateProjectionMatrix();
     }
-    place([eye,target,lens],shot=null) {
+    place(view,shot=null) {
+        const [eye,target,lens]=view;
         this.position.copy(fromSite(eye));
         this.aim.copy(fromSite(target));
-        this.focus(lens,shot);
+        this.focus(lens,shot,view===this.plan.views[1][2]?1:0);
         // Follow the sign throughout the rise, including above the height
         // of the entrance bookmark. Keep its base clear of the film controls.
         if(shot==='Entrance'){
@@ -117,22 +128,22 @@ export class Navigation {
         this.flight=null;
         this.orbit=null;
         this.moving=false;
-        this.focus(this.lens);
+        this.focus(this.lens,null,this.front);
         this.ask();
     }
     go(view,jump=false) {
         this.stop();
         if(jump || reduce()){this.place(view);return;}
-        const start=this.position.clone(), current=this.aim.clone(), lens=this.lens;
+        const start=this.position.clone(), current=this.aim.clone(), lens=this.lens, front=this.front;
         this.place(view);
-        const end=this.position.clone(),dest=this.aim.clone(), len=this.lens;
+        const end=this.position.clone(),dest=this.aim.clone(), len=this.lens, endFront=this.front;
         const dist=start.distanceTo(end);
         if(dist<.05 && current.distanceTo(dest)<.1)return;
         const a=polar(start,current), b=polar(end,dest);
-        this.position.copy(start);this.aim.copy(current);this.focus(lens);
+        this.position.copy(start);this.aim.copy(current);this.focus(lens,null,front);
         this.camera.lookAt(current);
         this.flight={
-            a,b,current,dest,lens,len,start:performance.now(),
+            a,b,current,dest,lens,len,front,endFront,start:performance.now(),
             duration:clamp(685+5.65*dist,680,2020),
             lift:clamp(current.distanceTo(dest)*.385,0,139)
         };
@@ -180,7 +191,7 @@ export class Navigation {
                     f.a.theta+k*angle(f.b.theta-f.a.theta)
                 ).add(this.aim);
                 this.position.y+=lift;
-                this.focus(blend(f.lens,f.len,k));
+                this.focus(blend(f.lens,f.len,k),null,blend(f.front,f.endFront,k));
                 if(k===1)this.flight=null;
                 this.constrain();
             } else if(this.orbit){

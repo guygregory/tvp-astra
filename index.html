@@ -15,19 +15,22 @@
   <meta name="description" content="Take a 45-second flight over Microsoft’s UK headquarters and explore five buildings beside the Thames in Reading. An independent 3D study by Guy Gregory.">
   <meta property="og:title" content="Microsoft Campus · Thames Valley Park, Reading">
   <meta property="og:description" content="An interactive 3D model of the five buildings, gardens and lake at Thames Valley Park.">
-  <meta property="og:image" content="https://tvpastra.guygregory.com/assets/reading.jpg">
+  <meta property="og:image" content="https://tvpastra.guygregory.com/assets/reading.jpg?v=6">
   <meta property="og:url" content="https://tvpastra.guygregory.com/">
   <link rel="canonical" href="https://tvpastra.guygregory.com/">
   <meta property="og:type" content="website">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="preload" href="./assets/view2.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="./assets/view2-tall.webp" media="(max-aspect-ratio:4/3)" as="image" fetchpriority="high">
+  <link rel="preload" href="./assets/view2.webp?v=6" media="(4/3 < aspect-ratio < 11/4)" as="image" fetchpriority="high">
+  <link rel="preload" href="./assets/view2-wide.webp" media="(min-aspect-ratio:11/4)" as="image" fetchpriority="high">
   <link rel="preload" href="./assets/title.svg" as="image">
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
   <!-- Keep both renderers on the same motion and lighting formats. -->
   <script type="importmap">
     {"imports":{
-      "./scene.js":"./scene.js?v=2",
-      "./world.js":"./world.js?v=3",
+      "./scene.js":"./scene.js?v=6",
+      "./navigation.js":"./navigation.js?v=6",
+      "./world.js":"./world.js?v=6",
       "./motion.js":"./motion.js?v=2",
       "./score.js":"./score.js?v=5",
       "./lighting.js":"./lighting.js?v=3",
@@ -76,7 +79,11 @@
 </svg>
 <main id="viewer" aria-label="Thames Valley Park">
   <canvas id="world" tabindex="-1" aria-label="Interactive campus. Drag to orbit, scroll to zoom, right drag to pan. Use Home to return to the entrance."></canvas>
-  <img id="poster" src="./assets/view2.webp" fetchpriority="high" alt="Building 1 and its glazed entrance at Thames Valley Park">
+  <picture>
+    <source media="(max-aspect-ratio:4/3)" srcset="./assets/view2-tall.webp">
+    <source media="(min-aspect-ratio:11/4)" srcset="./assets/view2-wide.webp">
+    <img id="poster" src="./assets/view2.webp?v=6" fetchpriority="high" alt="Building 1 and its glazed entrance at Thames Valley Park">
+  </picture>
   <div class="edges"></div>
   <header>
     <button id="title" disabled title="Return to title screen" aria-label="Microsoft Campus, return to title screen">
@@ -153,11 +160,11 @@
       <div id="tip" class="interactive"><svg aria-hidden="true"><use href="#mouse"/></svg><span id="dragTip">Drag to orbit</span><i></i><span id="zoomTip">Scroll to zoom</span></div>
       <nav aria-label="Preset views">
         <button data-view="0" title="Entrance (1)" aria-pressed="true"><img src="./assets/thumb1.webp" alt=""><span>Entrance</span></button>
-        <button data-view="1" title="Building 1 (2)" aria-pressed="false"><img src="./assets/thumb2.webp" alt=""><span>Building 1</span></button>
+        <button data-view="1" title="Building 1 (2)" aria-pressed="false"><img src="./assets/thumb2.webp?v=6" alt=""><span>Building 1</span></button>
         <button data-view="2" title="Building 2 (3)" aria-pressed="false"><img src="./assets/thumb3.webp" alt=""><span>Building 2</span></button>
         <button data-view="3" title="Building 3 (4)" aria-pressed="false"><img src="./assets/thumb4.webp" alt=""><span>Building 3</span></button>
-        <button data-view="4" title="Building 4 (5)" aria-pressed="false"><img src="./assets/thumb5.webp" alt=""><span>Building 4</span></button>
-        <button data-view="5" title="Building 5 (6)" aria-pressed="false"><img src="./assets/thumb6.webp" alt=""><span>Building 5</span></button>
+        <button data-view="4" title="Building 4 (5)" aria-pressed="false"><img src="./assets/thumb5.webp?v=6" alt=""><span>Building 4</span></button>
+        <button data-view="5" title="Building 5 (6)" aria-pressed="false"><img src="./assets/thumb6.webp?v=6" alt=""><span>Building 5</span></button>
       </nav>
     </div>
     <div class="media">
@@ -194,6 +201,6 @@
   <p><em>Thames Reach</em> is an original instrumental created with ElevenLabs. <a href="./assets/thames-reach.mp3" target="_blank" rel="noopener noreferrer">Listen to the score</a>.</p>
   <p class="fine">Contains Environment Agency information under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>. Skies and surface textures from <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">Poly Haven</a>. <a href="https://github.com/guygregory/tvp-astra" target="_blank" rel="noopener noreferrer">Model, sources and credits</a>.</p>
 </dialog>
-<script type="module" src="./app.js?v=5"></script>
+<script type="module" src="./app.js?v=6"></script>
 </body>
 </html>

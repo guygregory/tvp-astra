@@ -48,10 +48,16 @@ svg.small {width:15px;height:15px}
 #viewer {isolation:isolate;user-select:none;touch-action:manipulation}
 #world {cursor:grab;touch-action:none;outline:none;display:block}
 #world:active {cursor:grabbing}
-#poster {object-fit:cover}
-#poster {transition:visibility 0s,opacity .46s;object-position:48% 49%;pointer-events:none}
+#poster {object-fit:cover;object-position:center;transition:visibility 0s,opacity .46s;pointer-events:none}
+/* All three renders look down the centre of the forecourt. The tall camera
+   includes sky and lawn beyond the 3:2 frame, leaving space for the title. */
+@media(max-aspect-ratio:4/3) {
+  #poster {left:50%;transform:translateX(-50%);width:clamp(100%,80% + 30vh,122%);object-position:50% 40%}
+  .flat:not(.opening,.headquarters) #poster {width:100%}
+}
 body:not(.opening,.flat) #poster {opacity:0;visibility:hidden;transition:visibility 0s .45s,opacity .45s}
-.flat:not(.opening) #poster {object-position:50% center;pointer-events:auto;background:#0c1f30;object-fit:contain}
+.flat:not(.opening) #poster {pointer-events:auto;background:#0c1f30}
+.flat:not(.opening,.headquarters) #poster {object-position:50% center;object-fit:contain}
 .edges {
   pointer-events:none;
   background:linear-gradient(#0414289c,transparent 20%),linear-gradient(to top,#001022d9,rgba(6,19,32,.47) 11%,transparent 28%);
@@ -338,7 +344,7 @@ dialog a {color:#b9e3ff}
   .opening .actions .glass {width:36px;height:36px}
   .menu {max-height:calc(100dvh - 80px)}
   .menu button {height:36px}
-  footer {height:112px}
+  footer {height:122px}
   #gatePanel {top:calc(var(--top) + 40px)}
 }
 @media(max-height:570px) and (orientation:landscape) {
@@ -356,30 +362,37 @@ dialog a {color:#b9e3ff}
   .opening .edges {background:linear-gradient(0deg,#001529e0,transparent 62%),linear-gradient(70deg,#0415298c,transparent 71%)}
   body:not(.opening) #github {display:none}
 }
-/* On a phone the side controls would cover the end of the crescent. */
-@media(max-width:740px),(max-height:440px) {
-  .touring .tools {
+/* Keep the title to the left of the canopy on a landscape screen. */
+@media(min-aspect-ratio:4/3) {
+  #intro-title {max-width:37vw}
+}
+@media(min-aspect-ratio:4/3) and (max-width:710px) {
+  .where {font-size:clamp(12px,2.3vw,15px)}
+}
+/* On a phone the side controls would cover the end of the crescent or the right wing of Building 1. */
+@media(max-width:740px),(max-height:440px),(orientation:portrait) and (max-width:1180px) {
+  :is(.touring,.headquarters) .tools {
     top:calc(var(--top) + var(--pill) + 7px);transform:none;
     width:auto;max-height:none;flex-flow:row;gap:6px;
   }
-  .touring .compass {margin:0}
-  .touring .zooms {display:flex}
-  .touring .zooms button+button:before {
+  :is(.touring,.headquarters) .compass {margin:0}
+  :is(.touring,.headquarters) .zooms {display:flex}
+  :is(.touring,.headquarters) .zooms button+button:before {
     top:20%;left:0;height:60%;width:0;border-top:none;border-left:1px solid #ffffff45;
   }
 }
-/* With the browser bars open in landscape, keep the roofs clear by
-   putting the camera tools beside the four header buttons. */
-@media(min-width:540px) and (max-height:350px),(min-aspect-ratio:3/1) and (max-height:440px) {
-  .touring .tools {top:var(--top);right:calc(var(--right) + 4 * (var(--pill) + 7px) + 4px)}
-  .touring #mode {width:var(--pill);padding:0}
-  .touring #mode :is(span,.small) {display:none}
+/* In a short landscape window the second row reaches the roof. Move
+   those camera tools alongside the weather, info and display buttons. */
+@media(min-width:540px) and (max-height:440px) {
+  :is(.touring,.headquarters) .tools {top:var(--top);right:calc(var(--right) + 4 * (var(--pill) + 7px) + 4px)}
+  :is(.touring,.headquarters) #mode {width:var(--pill);padding:0}
+  :is(.touring,.headquarters) #mode :is(span,.small) {display:none}
   @media(max-width:780px) {
-    .touring #title img {display:none}
+    :is(.touring,.headquarters) #title img {display:none}
   }
   @media(max-width:650px) {
-    .touring #title img {display:block}
-    .touring .identity {display:none}
+    :is(.touring,.headquarters) #title img {display:block}
+    :is(.touring,.headquarters) .identity {display:none}
   }
 }
 @media(prefers-reduced-motion:reduce) {
