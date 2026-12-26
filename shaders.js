@@ -182,7 +182,9 @@ uniform float actor;
 uniform float sandId;
 uniform float columnId;
 uniform float glassId;
-uniform float windowId;
+uniform float railingId;
+uniform vec4 ceilings;
+uniform vec4 lightsOn;
 uniform float timberId,plinthId,panelId;
 varying vec3 point;
 varying vec3 face;
@@ -246,6 +248,15 @@ vec2 roadLight(vec4 car,float height,vec3 p) {
     float forward=smoothstep(1.87,4.26,z)*(1.-smoothstep(10.,24.,z));
     float fall=1./(1.+.011*z*z);
     return vec2(shadow,beams*forward*fall*(1.-smoothstep(.47,1.26,cone))*(1.-smoothstep(.63,1.94,dy)));
+}
+float storeyLight(float y){
+    // Atrium panes can cross several slabs. Use height at the fragment,
+    // so the same switch serves the glass and the fittings behind it.
+    if(ceilings.w==0.)return 1.;
+    if(y<ceilings.x)return lightsOn.x;
+    if(y<ceilings.y)return lightsOn.y;
+    if(y<ceilings.z)return lightsOn.z;
+    return y<ceilings.w?lightsOn.w:0.;
 }
 void main(){
     int kind=int(paint.a+.5);
@@ -352,15 +363,17 @@ void main(){
         vec3 tint=kind==CLEAR_M?vec3(.77,.91,.94):vec3(.418,.674,.918);
         vec3 room=base*(ambient*.918+fullSun*.284);
         lit=room+image*tint*reflectivity*occlusion*(.882+.181*variation);
-        if(lamps>.01 && windowPane && kind!=SPANDREL_M) {
-            // Light individual banks, with lower occupancy late at night.
-            float storey=floor((point.y-.17)/3.91);
-            vec2 bay=vec2(floor((plane.x+1.)/4.36),storey);
-            float occupied=noiseHash(bay+floor(9.*original.xz+.5));
-            float pattern=step(.739-.16*sunset,occupied);
-            float blind=1.-smoothstep(.86,.96,fract((point.y+.225)/3.912));
-            vec3 office=mix(vec3(.759,.506,.236),vec3(.664,.789,.971),noiseHash(bay.yx+.42));
-            lit+=lamps*office*pattern*(.238+.198*blind)*mix(.64,1.,variation)*ao;
+        if(lamps>.01 && windowPane && kind!=SPANDREL_M && abs(detail.w-railingId)>.3) {
+            if(ceilings.w>0.){
+                float height=point.y-ceilings.x+4.04;
+                float wash=.20+.12*smoothstep(.15,2.9,height);
+                lit+=vec3(1.,.793,.55)*lamps*storeyLight(point.y)*wash*ao;
+            }else{
+                // Surrounding buildings retain a quieter, floor-wide glow.
+                float level=floor((point.y-.17)/3.91);
+                float glow=kind==DISTRICT_M?(.025+.075*step(.61,fract(level*.618+.37))):.17;
+                lit+=vec3(1.,.765,.49)*lamps*glow*ao;
+            }
         }
     }else if(water) {
         vec2 p=point.xz;
@@ -395,7 +408,7 @@ void main(){
     }else if(kind==SPRAY_M){
         lit=vec3(.82,.92,1.)*(.12+.81*ao)*(.06+.94*daylight)+vec3(.045,.072,.107)*lamps;
     }else if(kind==LAMP_M || kind==INTERIOR_M){
-        float strength=kind==INTERIOR_M?.47:abs(detail.w-columnId)<.3?2.1:1.134;
+        float strength=kind==INTERIOR_M?.47*storeyLight(point.y):abs(detail.w-columnId)<.3?2.1:1.134;
         lit+=base*(lamps*strength+.073*daylight);
     }else if(kind==STATUS_M){
         float open=point.x< -121.?arm.y:arm.x;
