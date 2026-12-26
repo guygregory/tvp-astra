@@ -18,14 +18,9 @@ def label(d,m,string,x,y,z,w,h,th=.015,style='regular',flat=False):
     p=translate(scale(_outlines(string,style),w,h,origin=(0,0)),x,y if flat else z)
     if flat:d.polygon(m,p,z,th)
     else:d.extruded(m,p,y,th)
-def sign(d,x,y,z,h,depth=.125,rail=True):
+def sign(d,x,y,z,h,depth=.125):
     # Supplied vector artwork. The four squares measure one unit together.
     w=4.6898*h
-    if rail:
-        for v in [.366,.659]:
-            d.box('Slate',x-w*.505,y+depth,z+v*h-.035,x+w*.505,y+depth+.09,z+v*h+.035)
-        for u in np.linspace(-w*.475,w*.475,6):
-            d.box('Steel',x+u-.026,y+depth+.09,z+.28*h,x+u+.026,y+depth+.16,z+.742*h)
     xo=x-w/2
     for i,m in enumerate(('MS blue','MS yellow','MS red','MS green')):
         a=xo+(i%2)*.5247*h; b=z+(i//2)*.5247*h

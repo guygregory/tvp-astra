@@ -17,17 +17,24 @@ def sloped(d,m,x0,x1,y0,y1,z0,z1,th):
     d.loft(m,[[(x,y,z) for x,y,z in [(x,y0,z0-th),(x,y1,z1-th),(x,y1,z1),(x,y0,z0)]] for x in (x0,x1)])
 def drip(d,a,b,z,h=.05):
     d.box('Zinc',a,-.053,z-h,b,.142,z)
-def glasswall(d,trim,rng,x0,x1,y,z0,z1,cols,rows=1,mat=None,bar=.048,sill=True,night=None):
+def glasswall(d,trim,rng,x0,x1,y,z0,z1,cols,rows=1,mat=None,bar=.048,sill=True,night=None,opening=None):
     # Single skins over dark liners avoid coincident transparent surfaces.
+    # An optional central opening runs from the sill to the door head, between mullions.
+    half,head=opening or (0,z0)
     for a,b in segments(x0,x1,cols,.01):
         for c,e in segments(z0,z1,rows,.008):
+            if opening and abs((a+b)/2)<half:
+                c=max(c,head)
+                if e<=c:continue
             d.front(mat or 'Vision %d'%rng.randrange(6),a,b,c,e,y)
         if night and rng.random()<night:
             trim.top('Office lamp',a+.12,y+.26,b-.12,y+.5,z1-.27)
     for j,x in enumerate(np.linspace(x0,x1,cols+1)):
-        trim.block('Mullion',x,y+.021,(z0+z1)/2,bar,.101,z1-z0+.02)
+        base=head if opening and abs(x)<half-.001 else z0
+        trim.block('Mullion',x,y+.021,(base+z1)/2,bar,.101,z1-base+.02)
     for z in np.linspace(z0,z1,rows+1):
-        trim.block('Mullion',(x0+x1)/2,y+.022,z,x1-x0,.10,bar)
+        for a,b in ([(x0,-half),(half,x1)] if opening and z<head else [(x0,x1)]):
+            trim.block('Mullion',(a+b)/2,y+.022,z,b-a,.10,bar)
     if sill:trim.box('Zinc',x0,y-.08,z0-.042,x1,y+.11,z0)
 def planted(d,rng,x,y,z,w=.65,h=.49):
     d.cyl('Graphite',x,y,z,z+h*.64,w*.32,9,w*.41)
@@ -63,6 +70,26 @@ def shadowfin(d,x0,x1,z):
         d.box('Fascia',x0,y-.05,z-.012-y*.06,x1,y+.045,z+.028-y*.06)
     d.box('Mullion',x0,-1.05,z-.015,x1,-1,z+.075)
 
+def headquarters_sign(d,g,back):
+    # The sign spans the recess between the two wings. The reference photo
+    # shows a plate on each inward-facing return, clear of the glass behind it.
+    z,h,depth=12.653,1.20,.165
+    y=back-1.0
+    lower,upper=z+.215*h,z+.53*h
+    for side in (-1,1):
+        # Seat each plate on the silver panel of the corresponding return.
+        d.box('Zinc',side*(g-.096),y-.127,lower-.101,side*(g-.052),y+.127,upper+.101)
+        for level in (lower,upper):
+            for dy in (-.088,.088):
+                d.beam('Steel',(side*(g-.096),y+dy,level),(side*(g-.113),y+dy,level),.015,6)
+    # Two full-width metal box sections directly behind the logo and letters.
+    # Their ends bear on the plates and there are no ties to the front glazing.
+    for level in (lower,upper):
+        d.box('Slate',-g+.096,y-.052,level-.033,g-.096,y+.052,level+.033)
+    sign(d,0,y-.052-depth,z,h,depth)
+    # A narrow tab behind the i carries its separate dot from the upper rail.
+    d.block('Slate',(2.099-4.6898/2)*h,y-.037,(upper+z+.764*h)/2,.028,.03,z+.764*h-upper)
+
 class Office:
     def __init__(self,i):
         self.i=i; self.f=buildings[i]
@@ -82,6 +109,12 @@ class Office:
         d=self.part('Structure / Set-back and core')
         # Construction behind the outer glass represents visual depth only.
         for q in polys(plan.buffer(-1.2,join_style=2)):
+            if i==1:
+                # The revolving drum sits inside the façade. Clear the dark
+                # interior backing behind the opening up to the first floor.
+                void=Polygon([(-2.48,self.back),(2.48,self.back),(2.48,self.back+4.55),(-2.48,self.back+4.55)])
+                d.polygon('Air',q.intersection(void),self.edge-.73,self.edge-.73-3.89)
+                q=q.difference(void)
             d.polygon('Air',q,self.edge-.73,self.edge+2.3)
         d.polygon('Stone',plan.buffer(-.49,join_style=2),-.095,4.75)
         for k,z in enumerate(self.floor):
@@ -228,15 +261,67 @@ class Office:
             bar.box('Zinc',x-.069,-.055,-.2,x+.069,.099,z+.075)
         bar.box('Fascia',-.05,-.09,z-.12,L+.05,.25,z+.08)
         glass.box('Graphite',0,.02,-3.9,L,.37,-.20)
+    def entrance_return(self,side):
+        """Inward-facing walls of the recessed entrances, from court to glass."""
+        i=self.i
+        depth=self.back
+        # Work in distances from the front corner on BOTH sides. Reverse the
+        # right wall's local X axis to give the two skins opposing normals.
+        foot,head=(self.g*side,0),(self.g*side,depth)
+        f=self.f.along(foot,head) if side<0 else self.f.along(head,foot)
+        prefix='02 Atrium reveal '+('L' if side<0 else 'R')+' / '
+        skin=self.part(prefix+'Window glass',frame=f)
+        frame=self.part(prefix+'Frames and flashings',1,frame=f)
+        wall=self.part(prefix+'Upper floor and colonnade',frame=f)
+        def span(a,b):
+            return (a,b) if side<0 else (depth-b,depth-a)
+        # These windows follow the sills and heads of the adjacent wing.
+        # B4 has a short return. B5 has space for a third window bay.
+        bays={1:[(.13,1.43),(2.19,3.18)],
+              4:[(.10,.87)],
+              5:[(.17,1.43),(2.16,3.44),(4.16,5.27)]}[i]
+        levels={1:[(.13,2.775),(4.14,6.87),(8.19,10.92),(13.56,15.04)],
+                4:[(.13,2.775),(4.08,6.83),(8.37,11.12),(12.68,15.61)],
+                5:[(.13,2.775),(4.88,6.88),(8.70,10.70),(13.02,15.61)]}[i]
+        # Open joints expose a dark backing between individual matte cassettes.
+        def panels(a,b,low,high,cols=1,rows=1):
+            x,X=span(a,b)
+            wall.front('Joint',x,X,low,high,.029)
+            for p,q in segments(a,b,cols,.016):
+                x,X=span(p,q)
+                for z,Z in segments(low,high,rows,.019):
+                    wall.panel('Matte silver',x,X,z,Z,-.052,.079)
+        # The main bands wrap the corner at each floor. The uppermost one
+        # on B1 also carries both rail ends, between the vertical seams.
+        last=-.07
+        for low,high in levels:
+            if i==1 and low==13.56:
+                panels(0,depth,last,12.68,3)
+                panels(0,depth,12.68,low,3)
+            else:
+                panels(0,depth,last,low,max(1,round(depth/1.35)))
+            a=0
+            for p,q in bays:
+                panels(a,p,low,high,rows=max(1,round((high-low)/1.33)))
+                x,X=span(p,q)
+                # Recess the glass and expose a narrow, shadowed metal reveal.
+                skin.front('Vision 1',x,X,low,high,.102)
+                for u in (x,X):
+                    frame.box('Mullion',u-.028,.006,low,u+.028,.142,high)
+                for z in (low,high-.59,high):
+                    frame.block('Mullion',(x+X)/2,.065,z,X-x,.116,.047)
+                frame.box('Zinc',x,-.069,low-.026,X,.152,low+.008)
+                a=q
+            panels(a,depth,low,high,rows=max(1,round((high-low)/1.33)))
+            last=high
+        panels(0,depth,last,self.edge,max(1,round(depth/1.35)))
     def elevations(self):
         i=self.i
         x=self.x;g=self.g;dep=self.depth
         self.facade((-x,0),(-g,0),'01 North court · left' if i<=3 else '01 West court · left',n=3 if i!=2 else 3)
         self.facade((g,0),(x,0),'01 North court · right' if i<=3 else '01 West court · right',n=3)
         if self.back>0:
-            for u,signum in ((g,1),(-g,-1)):
-                a,b=(u,0),(u,self.back)
-                self.facade(*( (b,a) if signum==1 else (a,b) ),'02 Atrium reveal '+('L' if signum<0 else 'R'),'link')
+            for side in (1,-1):self.entrance_return(side)
         ring=outline[i]
         a=ring.index((x,0))
         for j,(p,q) in enumerate(zip(ring[a:],ring[a+1:]+ring[:1])):
@@ -378,21 +463,52 @@ class Office:
         f=self.part('Entrance / Pulls, decals and threshold',1)
         h=2.65;w=wide/2
         d.box('Steel',-w-.12,y-.24,-.014,w+.12,y+.63,.043)
-        for x in (-w,w):d.box('Graphite',x-.061,y-.12,0,x+.061,y+.19,h+.215)
-        d.block('Graphite',0,y,h+.137,wide+.19,.25,.28)
+        flush=self.i==1 and revolve
+        for x in (-w,w):d.box('Graphite',x-.061,y if flush else y-.12,0,x+.061,y+.19,h+.215)
+        if flush:
+            d.box('Zinc',-w-.068,y,h-.084,w+.068,y+.24,h+.215)
+            d.box('Slate',-w,y+.24,h-.056,w,y+1.73,h+.18)
+        else:d.block('Graphite',0,y,h+.137,wide+.19,.25,.28)
         if revolve:
             r=min(1.72,w-.12)
-            d.cyl('Zinc',0,y+.29,h-.1,h+.18,r,28)
-            d.cyl('Slate',0,y+.29,.017,.058,r,28)
-            f.cyl('Steel',0,y+.29,.057,h,.072,12)
+            cy=y+(r if flush else .29)
+            d.cyl('Zinc',0,cy,h-.1,h+.18,r,28)
+            d.cyl('Slate',0,cy,.017,.058,r,28)
+            (d if flush else f).cyl('Fascia' if flush else 'Steel',0,cy,.057,h,.072,12)
+            if flush:
+                # Fixed sidelights and short returns to the drum are all
+                # behind the atrium plane. Only the canopy and mat project.
+                d.box('Granite',-2.46,y+.63,-.09,2.46,y+4.55,.025)
+                # Brushed circular threshold and recessed ceiling lights.
+                for a,b in segments(0,tau,40):
+                    d.face('Zinc',*((rad*cos(t),cy+rad*sin(t),.061) for rad,t in
+                           ((r-.105,a),(r,a),(r,b),(r-.105,b))))
+                for x in (-.56,.56):
+                    f.cyl('Office lamp',x,cy-.85,h-.112,h-.096,.093,12)
+                for side in (-1,1):
+                    x=side*r*cos(.9)
+                    d.front('Entrance glass',min(x,side*w),max(x,side*w),.045,h-.08,y)
+                    d.box('Mullion',x-.04,y,.039,x+.04,y+.089,h-.07)
+                    d.face('Entrance glass',(x,y+.089,.045),(x,cy-r*sin(.9),.045),
+                           (x,cy-r*sin(.9),h-.1),(x,y+.089,h-.1))
+                    f.block('Steel',(x+side*w)/2,y+.031,.126,w-abs(x),.062,.152)
+                    for z in (1.01,1.48):
+                        for a in np.linspace(x*1.1,side*(w-.15),8):
+                            f.front('Fascia',a-.024,a+.024,z-.024,z+.024,y-.001)
             for a in np.linspace(.39,tau+.39,4,endpoint=False):
-                wng=d.at(0,y+.29,0,a)
+                wng=d.at(0,cy,0,a)
                 wng.front('Entrance glass',0,r-.047,.05,h-.121)
-                wng.box('Steel',r-.1,-.026,.04,r,.026,h-.1)
-                wng.bar('Steel',(.32,0,1.15),(r-.09,0,1.15),.062)
+                wng.box('Zinc' if flush else 'Steel',r-.1,-.026,.04,r,.026,h-.1)
+                wng.bar('Fascia' if flush else 'Steel',(.32,0,1.15),(r-.09,0,1.15),.062)
+                if flush:
+                    wng.box('Slate',.05,-.021,.058,r-.06,.021,.151)
+                    wng.box('Steel',.05,-.021,h-.16,r-.06,.021,h-.1)
+                    for height in (1.01,1.48):
+                        for u in np.arange(.20,r-.12,.17):
+                            wng.front('Fascia',u-.023,u+.023,height-.023,height+.023,-.003)
             for a in [0,pi]:
                 for t,T in segments(a-.9,a+.9,7):
-                    A=(r*cos(t),y+.29+r*sin(t));B=(r*cos(T),y+.29+r*sin(T))
+                    A=(r*cos(t),cy+r*sin(t));B=(r*cos(T),cy+r*sin(T))
                     d.face('Entrance glass',(*A,.071),(*B,.071),(*B,h-.1),(*A,h-.1))
                     f.cyl('Mullion',*A,.058,h-.09,.027,6)
         else:
@@ -420,7 +536,8 @@ class Office:
             mat='Atrium'
             height={1:16.83,3:15.17,4:16.82,5:18.89}[i]
             N=7 if i==1 else 6
-            glasswall(shell,detail,rng,-g,g,back,.04,height,N,8 if i==1 else 9,mat,.058,False)
+            opening=(3*g/N,2.865) if i==1 else None
+            glasswall(shell,detail,rng,-g,g,back,.04,height,N,8 if i==1 else 9,mat,.058,False,opening=opening)
             if i in (1,4,5):
                 # Visible trusses and dark inner framing give the atrium depth.
                 for x in (-g+.32,g-.32):
@@ -438,8 +555,7 @@ class Office:
             if i==1:
                 for x in (-5.37,5.37):
                     detail.box('Mullion',x-.08,back-.13,0,x+.08,back+.14,height)
-                # Ref. 2139-A-P004. Raised logo at 54.623 ODN.
-                sign(signboard,0,back-.335,12.653,1.20,.165)
+                headquarters_sign(signboard,g,back)
                 for x in (-1.78,1.78):
                     for y in (-1.34,1.08):
                         detail.beam('Graphite',(x*.79,back-.184,7.52),(x,y,4.12),.036,9)
@@ -452,19 +568,13 @@ class Office:
                     detail.bar('Steel',(x,-1.60,4.07),(x,back,3.852),.087,.163)
                 for y in (-1.47,.27,2.35,3.81):
                     detail.bar('Graphite',(-2.67,y,3.93-.041*y),(2.67,y,3.93-.041*y),.118,.167)
-                for x in [-2.42,2.42]:
-                    shell.box('Entrance glass',x-.025,-.28,0,x+.025,back,3.7)
-                    for y in [-.26,2.12]:
-                        detail.cyl('Steel',x,y,0,3.875,.053)
-                    detail.box('Steel',x-.059,-.29,.024,x+.059,back,.124)
-                # Clear lobby projects beyond the inner line of the atrium.
-                glasswall(shell,detail,rng,-2.42,2.42,-.255,.04,3.77,4,1,'Entrance glass',.056)
-                self.doors(-.495,4.32)
+                # Open on both sides beneath the suspended glass canopy.
+                self.doors(back,2*opening[0],revolve=True)
                 for x in (-1.75,0,1.75):detail.cyl('Downlight',x,.107,3.84,3.907,.108)
             elif i in (4,5):
                 deep=back+.08
                 for side in [-1,1]:
-                    # Glazed returns of the recessed entrance, stone reveals.
+                    # Edge members of the planted canopy run along the returns.
                     x=side*(g-.043)
                     over.box('Graphite',x-.085,-1.48,3.69,x+.085,deep,4.12)
                 over.box('Canopy',-g-.135,-1.64,3.644,g+.135,deep,4.332)

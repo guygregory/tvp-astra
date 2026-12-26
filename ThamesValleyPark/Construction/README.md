@@ -54,6 +54,14 @@ The build writes intermediate meshes to `.work`. Run the steps in order after a 
 | `views.py`, `animate.py` | Six bookmarks, overview, lodge cameras, nine paired camera moves and synchronised audio |
 | `stage.py`, `finishes_blender.py` | Native collections, Geometry Nodes, linked objects, lighting, shaders and packing |
 
+The opening rise follows the entrance sign for five seconds. The kerb, road markings and timber rail share the curve defined by `sign_bend` in `campus.py`. The next shot shows all five buildings. It picks up the camera position and speed of the closing lake shot. In these two aerial views, the `filmGrove` mesh screens the two empty car parks beyond Building 5. The viewer hides this mesh in Explore.
+
+The Microsoft sign on Building 1 is a separate assembly. In `facades.py`, `headquarters_sign` hangs the lettering on two metal rails between the side walls of the recessed atrium. The plates and rail positions are estimated from the reference photograph. The rails clear the glass by about a metre.
+
+The glass canopy projects over an open landing. The front edge of the revolving door is flush with the atrium glass at a depth of 4.05 m. The curtain wall has an opening for the drum and the interior backing is recessed behind it.
+
+Buildings 1, 4 and 5 have recessed entrances. The two inner walls use matte silver panels between the floors and between inset window bays. Their panel widths follow the reference photograph and vary with the depth of the recess. Building 2 retains its curved drum and Building 3 has a flush entrance.
+
 The gate routes are sampled at 20 Hz. Each car brakes to a stop, waits 0.81 seconds and stays stationary for the 1.71-second lift. It moves off after a further 0.22 seconds. Closing begins 0.51 seconds after the rear of the car clears by at least 1.06 m. The descent lasts 2.05 seconds. The 126-second daytime circuit has its own timing. In the 90-second cinematic circuit the identical cars are 45 seconds apart, so the cut loops smoothly. The short gate study in the viewer repeats both passages for inspection.
 
 ## Refresh the website
@@ -78,7 +86,9 @@ blender -b --factory-startup -P render.py -- --dest ../Renders/Bookmarks --width
 python stills.py
 ```
 
-The entrance still retains the photograph’s 4:3 aspect. The six bookmarks and the overview are different from the moving cameras. The website runs the camera moves directly in the browser.
+The entrance still retains the photograph’s 4:3 aspect. The six bookmarks and the overview are different from the moving cameras. The website runs the camera moves directly in the browser. The nine 1440 × 810 stills in `docs/assets/film` follow the same shot order for browsers without a renderer. The first also serves as the loading image.
+
+The browser replaces the preview spray at the aerator with 32 jets. `docs/fountain.js` traces droplets and splashes in site coordinates and uses the same 45-second clock as the camera. Both browser renderers use these positions.
 
 ## Web development and tests
 

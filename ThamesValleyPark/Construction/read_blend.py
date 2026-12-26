@@ -38,7 +38,9 @@ def mesh_data(ob,block):
         loop=array(m.loop_triangles,'loops',(len(m.loop_triangles),3),np.int32)
         uv=vector[loop]
     if not ob.get('prototype') and not ob.get('Fountain') and 'Drive' not in ob:
-        frame=np.asarray(ob.matrix_world,dtype=np.float32)
+        # Blender skips the world transform of objects hidden on frame 1.
+        # The aerial tree cover is an unparented mesh in site coordinates.
+        frame=np.asarray(ob.matrix_basis if ob.hide_viewport and not ob.parent else ob.matrix_world,dtype=np.float32)
         v=np.dot(v,frame[:3,:3].T)+frame[:3,3]
     block.append((v[ix],material,uv,np.full(len(ix),ob.get('detail',0),np.uint8)))
 

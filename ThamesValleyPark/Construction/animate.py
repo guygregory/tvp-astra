@@ -24,7 +24,18 @@ def linear(ob):
     for f in curves:
         for point in f.keyframe_points:point.interpolation='LINEAR'
     act.name=ob.name+' · 45 s'
+def aerial_screen(scene):
+    # The extra crowns belong to the two aerial cameras. Leave them out
+    # of the bookmarks, street-level views and the rest of the edit.
+    for ob in scene.objects:
+        if ob.get('pack')!='filmGrove':continue
+        for start,_,title,*_ in views.CUTS:
+            ob.hide_render=ob.hide_viewport=title not in views.AERIALS
+            for prop in ('hide_render','hide_viewport'):
+                yoke(ob,prop,1+start*FPS)
+
 def make_film(scene,cam):
+    aerial_screen(scene)
     for k,(name,desc,view) in enumerate(views.PRESETS):
         ob=cam('View %d · %s'%(k+1,name),*view)
         ob['Caption']=desc

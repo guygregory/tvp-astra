@@ -46,7 +46,8 @@ def silhouette(key,p,m,tier):
     area=np.linalg.norm(np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]),axis=1)*.5
     name=np.asarray(K)[m]
     if key.startswith('office'):
-        needed=(area>.21)|np.isin(name,['Atrium','Spandrel','Zinc','Microsoft white'])
+        needed=(area>.21)|np.isin(name,['Atrium','Spandrel','Zinc','Matte silver'])
+        needed|=np.isin(m,[i for i,k in enumerate(K) if finishes[k]['kind']=='sign'])
     elif key=='gateway':
         needed=(area>.043)|np.isin(name,['Monument panel','Satin plinth','Weathered oak'])
         needed|=np.isin(m,[i for i,k in enumerate(K) if finishes[k]['kind']=='sign'])
@@ -123,6 +124,7 @@ def rank(key,p,m,detail):
         tier[(detail==0)&(area>.012)]=0
         vital=[i for i,k in enumerate(K) if finishes[k]['kind'] in ('sign','lamp','glass','clear','spandrel','solar')]
         tier[np.isin(m,vital)]=0
+        tier[name=='Matte silver']=0
     if key=='court':
         tier[(area<.051)&(detail==1)]=1
         tier[(area<.009)&(detail==1)]=2

@@ -98,7 +98,8 @@ def markings():
     for b in (d,center,fine):project(b.b)
     # Individual precast units with narrow joints form the kerb.
     d=part('Roads / Precast kerbs',detail=1)
-    for ln in lines(s['kerbs']):
+    # The bend by the entrance sign has a continuous profile in gateway.py.
+    for ln in lines(s['kerbs'].difference(SIGN_BEND)):
         ln=ln.simplify(.082)
         p=list(ln.segmentize(1.79).coords)
         for (x,y),(X,Y) in zip(p,p[1:]):
@@ -196,7 +197,7 @@ def signs():
         d.block('Wayfinding',0,0,1.14,.817,.187,1.66)
         label(d,'White paint',str(i),0,-.111,1.521,.238 if i==1 else .387,.533,.022)
         label(d,'White paint','Building',0,-.108,.801,.577,.129,.016)
-        if i==1:sign(d,0,-.121,1.015,.124,.032,False)
+        if i==1:sign(d,0,-.121,1.015,.124,.032)
     # Slim signs at the HERE and NOW entrances.
     for j in (4,5):
         f=buildings[j]

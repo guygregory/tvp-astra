@@ -5,11 +5,13 @@ from sitegrid import *
 from shapely.geometry import box,LineString,MultiLineString,Point
 from shapely.ops import substring
 from scipy.ndimage import gaussian_filter
+from scipy.interpolate import CubicSpline
 from dataclasses import dataclass
 from collections import defaultdict
 
 NEAR=box(-290,-270,290,290)
 REGION=box(-4700,-1300,1300,2700)
+SIGN_BEND=box(-205.,-43.6,-168.,-35.)
 LAKE=-5.02
 FRONT=[146466756,146466741,146466738,146466753,256100003]
 REAR=[146466755,146466757,146466734,146466743,256100405,905915231,146466761]
@@ -65,6 +67,20 @@ def follow(line,station,side=0.):
     a=dir_at(line,station)
     p=line.interpolate(station)
     return Frame(p.x-side*sin(a),p.y+side*cos(a),0,a)
+def sign_bend(streets):
+    # The two road buffers meet in a tight dogleg below the Microsoft sign.
+    # Round out that shoulder, matching the tangent at both ends. Keep one
+    # edge for the asphalt, raised kerb, yellow lines and timber rail.
+    section=streets.boundary.intersection(SIGN_BEND)
+    if section.coords[0][0]>section.coords[-1][0]:section=section.reverse()
+    x,y=np.asarray(section.coords).T
+    slope=np.diff(y)/np.diff(x)
+    curve=CubicSpline([x[0],-198.,-190.,-184.,-177.,x[-1]],
+                      [y[0],-40.45,-42.27,-42.33,-41.34,y[-1]],
+                      bc_type=((1,slope[0]),(1,slope[-1])))
+    u=np.linspace(x[0],x[-1],1+ceil((x[-1]-x[0])/.25))
+    bottom=SIGN_BEND.bounds[1]
+    return Polygon([*zip(u,curve(u)),(x[-1],bottom),(x[0],bottom)])
 def lodge_apron():
     # Flared corners and a continuous surface beneath the raised island.
     f=lodge_axes()
@@ -239,6 +255,10 @@ class Grounds:
         # Form a single watertight edge around all the drivable surfaces.
         streets=merge([self.lanes,self.parking])
         streets=streets.buffer(.67,quad_segs=3).buffer(-.67,quad_segs=3).simplify(.035)
+        shoulder=sign_bend(streets)
+        streets=streets.union(shoulder)
+        self.lanes=self.lanes.union(shoulder)
+        self.layer['Asphalt'].append(shoulder)
         coast=NEAR.buffer(-.2)
         walk=merge(self.layer['Flag']+self.layer['Concrete']+self.layer['Gravel']+self.layer['Block'])
         self.footpaths=walk

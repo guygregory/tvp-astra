@@ -27,7 +27,7 @@ def monument():
     # Off-centre placement is deliberate. The left margin in the face-on
     # photograph is 7% of the width and there is more air to the right.
     d=P.part('SG-1 / Four colours and white letters',f)
-    sign(d,-.538,-.124,.626,.878,.0175,False)
+    sign(d,-.538,-.124,.626,.878,.0175)
     d=P.part('SG-1 / Gravel apron',f)
     d.polygon('Path gravel',[(-3.59,-.621),(3.58,-.621),(3.58,.638),(-3.59,.638)],.022,.21)
     # Independent small stones are concentrated near the edges of the pad.
@@ -91,6 +91,17 @@ def roadside():
     guide=max(lines(edge),key=lambda p:p.length)
     if guide.coords[0][0]>guide.coords[-1][0]:guide=guide.reverse()
     print('Kerb',guide.length,guide.coords[0],guide.coords[-1])
+    # Share cross-sections along the bend so the road-facing edge stays
+    # continuous even at the low camera height of the opening shot.
+    bend=guide.intersection(SIGN_BEND)
+    kerb=P.part('Approach / Curved kerb')
+    profile=[(-.086,-.055),(.086,-.055),(.086,.097),(-.074,.097),(-.086,.085)]
+    rings=[]
+    for station in np.linspace(0,bend.length,1+ceil(bend.length/.25)):
+        f=follow(bend,station)
+        rings.append([f(0,y,z) for y,z in profile])
+    kerb.loft('Kerb',rings)
+    project(kerb.b)
     rail=guide.offset_curve(.719,quad_segs=6)
     if rail.geom_type!='LineString':rail=max(lines(rail),key=lambda p:p.length)
     pts=[rail.interpolate(j).coords[0] for j in np.linspace(0,rail.length,1+round(rail.length/1.91))]

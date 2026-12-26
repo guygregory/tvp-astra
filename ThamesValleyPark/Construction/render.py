@@ -9,7 +9,7 @@ import numpy as np
 from mathutils import Vector
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from views import CUTS,PRESETS,shot
+from views import AERIALS,CUTS,PRESETS,at,shot
 
 p=argparse.ArgumentParser()
 p.add_argument('--file',type=Path,default=HERE.parent/'Thames_Valley_Park.blend')
@@ -42,11 +42,56 @@ casing=next(o for o in scene.objects if o.get('section')=='SG-1 / Black casing')
 skin=[f for f in casing.data.polygons if casing.data.materials[f.material_index].name=='Monument panel']
 assert len(skin)==6 and len([f for f in skin if f.area>9.9])==2
 assert all(len(f.vertices)==4 for f in skin)
+# Check the clear span and both pairs of rail ends in Building 1 coordinates.
+origin=Vector(at(1,(0,0,0)))
+along=(Vector(at(1,(1,0,0)))-origin).normalized()
+inward=(Vector(at(1,(0,1,0)))-origin).normalized()
+def headquarters(section):
+    mesh=next(o for o in scene.objects if o.get('pack')=='office1' and o.get('section')==section)
+    points=[mesh.matrix_world@v.co-origin for v in mesh.data.vertices]
+    return np.array([(v.dot(along),v.dot(inward),v.z) for v in points])
+xyz=headquarters('Entrance / Raised lettering')
+assert xyz[np.abs(xyz[:,0])<5.28,1].max()<3.11  # glass is at 4.05 m
+for side in (-1,1):
+    ends=xyz[np.isclose(xyz[:,0],side*5.304,atol=.001)]
+    for level in (12.911,13.289):
+        rail=ends[(np.abs(ends[:,2]-level)<.04)&np.isclose(np.abs(ends[:,1]-3.05),.052,atol=.001)]
+        assert len(rail)==4 and np.allclose(rail.mean(axis=0),[side*5.304,3.05,level],atol=.001)
+# The landing beneath the suspended canopy must be open. The circular
+# revolving door sits within the recess with its front tangent at y=4.05 m.
+for section in ('Atrium / Glazed screen','Atrium / Mullions and suspension rods',
+                'Entrance / Doors and lobbies','Entrance / Pulls, decals and threshold'):
+    x,y,z=headquarters(section).T
+    assert not np.any((np.abs(x)<2.84)&(y<4.01)&(z>.15)&(z<3.55)),section
+x,y,z=headquarters('Entrance / Doors and lobbies').T
+rim=np.isclose(z,2.55,atol=.001)&np.isclose(np.hypot(x,y-5.77),1.72,atol=.001)
+assert rim.sum()>=28 and abs(y[rim].min()-4.05)<.001
+# A pair of matte panelled returns flanks each recessed entrance. Count the
+# inward faces only, so the backs and edges of panels cannot inflate coverage.
+silver=bpy.data.materials['Matte silver']
+assert silver.roughness>.55
+for i,depth,height,bays in [(1,4.05,15.41,2),(4,1.40,15.98,1),(5,5.90,15.98,3)]:
+    axis=(Vector(at(i,(1,0,0)))-Vector(at(i,(0,0,0)))).normalized()
+    areas=[]
+    for letter,side in [('L',-1),('R',1)]:
+        def reveal(part):
+            name='02 Atrium reveal '+letter+' / '+part
+            return next(o for o in scene.objects if o.get('pack')=='office'+str(i) and o.get('section')==name)
+        wall=reveal('Upper floor and colonnade').data
+        glass=reveal('Window glass').data
+        area=sum(p.area for p in wall.polygons if wall.materials[p.material_index]==silver and p.normal.dot(axis)*side<-.999)
+        assert .57<area/(depth*height)<.80,(i,letter,area)
+        assert len(glass.polygons)==4*bays
+        assert all(p.normal.dot(axis)*side<-.999 for p in glass.polygons)
+        areas.append(area)
+    assert abs(areas[0]-areas[1])<.002
+grove=next(o for o in scene.objects if o.get('pack')=='filmGrove')
 for k in range(len(CUTS)):
     for j in [0,20,60,109,119]:
         f=k*120+1+j
         scene.frame_set(f)
         ob=scene.camera
+        assert grove.hide_render==grove.hide_viewport==(CUTS[k][2] not in AERIALS)
         eye,target,lens=shot(CUTS[k],j/120)
         assert (ob.location-Vector(eye)).length<.018,(f,ob.name,ob.location,eye)
         expected=(Vector(target)-Vector(eye)).normalized()

@@ -100,6 +100,9 @@ def car(style,paint):
     return name
 def parking():
     s=setting()
+    # Building 5's rear car park and the neighbouring lot are usually empty.
+    # Rear bays use the one-based position of the mapped car park in REAR.
+    empty_rear={REAR.index(i)+1 for i in (256100405,905915231)}
     palette=[(0,i) for i in (0,3,4,5,6,7)]+[(1,i) for i in (7,1,8,10,3)]+[(2,i) for i in (3,4,7,9,6,11)]
     keys=[car(*args) for args in palette]
     c=Counter();taken=[]
@@ -121,8 +124,11 @@ def parking():
         ht=[surface(*Frame(x,y,0,angle).xy(dx,dy)) for dx in (-1.351,1.351) for dy in (-.793,.793)]
         if np.ptp(ht)>.42:continue
         z=np.mean(ht)
+        # Finish the seeded draws before filtering so other cars stay put.
+        scale=R.uniform(.953,1.014)
+        if b.zone and b.office in empty_rear:continue
         group='Rear parking' if b.zone else 'Front courts'
-        P.instance(key,(x,y,z+.004),angle,R.uniform(.953,1.014),group,pitch,roll)
+        P.instance(key,(x,y,z+.004),angle,scale,group,pitch,roll)
         taken.append((x,y));c[b.office]+=1
     print('Parking',sum(c.values()),c,flush=True)
     P.save()

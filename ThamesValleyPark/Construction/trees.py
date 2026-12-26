@@ -445,8 +445,38 @@ def grasses():
                 x=side*(5.215+R.random()*L);y=R.uniform(-5.462,-4.577)
                 X,Y=f.xy(x,y)
                 P.instance('reed-%d'%R.choice([3,4]),(X,Y,surface(X,Y)),R.random()*tau,R.uniform(.55,1.32),'Gardens / Flowers')
+def film_grove():
+    """Aerial shots only. Taper the crowns down towards the Building 5 facade."""
+    grove=Pack('filmGrove','00 | Views and light / Cinematic')
+    d=grove.part('Screening by Building 5')
+    r=random.Random(9320)
+    leaves=random.Random(415)
+    rear=[(127,195,20),(130,191,21),(132,187,22),(130,183,21),
+          (128,180,21),(142,178,18),(143,175,16),(140,172,16),(143,168,14),(141,166,13)]
+    west=[(15,172,22),(18,169,24),(20,166,24),(22,163,22),
+          (24,160,18),(26,157,16),(27,154,14),(29,151,12),(30,148,10)]
+    for i,(x,y,h) in enumerate(rear+west):
+        z=surface(x,y)
+        w=h*.286
+        hues=tint(i)
+        knot(d,'Hedge %d'%(i%3),(x,y,z+h*.15),(w,w,h*.28),r)
+        knot(d,'Copse %d'%hues[1],(x,y,z+h*.53),(w,w,h*.53),r)
+        for j in range(7):
+            a=2.4*j+r.random()
+            c=add((x,y,z+h*(.45+.068*j)),vec(a,w*.52,r.uniform(-1,1)))
+            radius=w*r.uniform(.43,.72)
+            knot(d,'Copse %d'%r.choice(hues),c,(radius,radius,radius*1.22),r,6)
+            # Feather the outline with the same twig atlas as the valley trees.
+            for k in range(8):
+                angle=a+tau*k/8
+                base=add(c,vec(angle,radius*.38,leaves.uniform(-radius,radius)))
+                spray(d,'Leaf %d'%leaves.choice(hues),base,angle,leaves.uniform(-.6,1.12),
+                      leaves.uniform(-pi,pi),radius*1.93,radius*1.63,leaves,False)
+    grove.save()
+
 if __name__=='__main__':
     treecover()
     foundation()
     grasses()
     P.save()
+    film_grove()
