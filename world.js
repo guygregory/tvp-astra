@@ -29,7 +29,7 @@ const countFor=(mesh,level)=>{
 };
 export function download(name,callback) {
     return new Promise((resolve,reject)=>{
-        const worker=new Worker(new URL('./decode.js',import.meta.url));
+        const worker=new Worker(new URL('./decode.js?v=2',import.meta.url));
         const done=()=>{worker.terminate();clearTimeout(timer);};
         const timer=setTimeout(()=>{done();reject(new Error('Model download timed out'));},55000);
         worker.onerror=e=>{done();reject(new Error(e.message||'Model decoder failed'));};
@@ -73,6 +73,7 @@ export class World {
             if(spray.test(name) && name!=='Crown')continue;
             if(name==='Crown')this.fountain=new Fountain(plan.materials.findIndex(m=>m[0]==='Jet'),tier);
             const g=geometry(name==='Crown'?this.fountain:part);
+            if(name===plan.car.body || name===plan.car.wheel){this.library.set(name,g);continue;}
             if(poses.has(name)){this.library.set(name,name.startsWith('far-')?crown(this.plan,name):g);continue;}
             const material=spray.test(name)?light.spray:['terrain','valley'].includes(name)?light.earth:light.normal;
             // Use the botanical shader for the aerial grove's cutout leaves.
@@ -104,16 +105,14 @@ export class World {
         }
         this.booms=plan.booms.map(b=>this.index.get('Arm '+b.name));
         this.prepareInstances(poses);
-        const source=this.library.get('Saloon-00');
         for(let j=0;j<2;j++){
-            // Draw ranges of moving vehicles are independent of parked cars.
-            const g=new T.BufferGeometry();
-            g.setAttribute('position',source.getAttribute('position'));
-            g.setAttribute('stamp',source.getAttribute('stamp'));
-            g.setAttribute('normal',source.getAttribute('normal'));
-            g.boundingSphere=source.boundingSphere;
-            const car=new T.Mesh(g,light.cars[j]);
+            const car=new T.Mesh(this.library.get(plan.car.body),light.cars[j]);
             car.name='On the road '+(j+1);
+            for(const hub of plan.car.hubs){
+                const wheel=new T.Mesh(this.library.get(plan.car.wheel),light.normal);
+                wheel.position.fromArray(hub);
+                car.add(wheel);
+            }
             this.root.add(car);
             this.vehicles.push(car);
         }
@@ -202,6 +201,13 @@ export class World {
             if(p){
                 mesh.position.fromArray(p);
                 mesh.rotation.set(p[3],p[4],p[5],'ZYX');
+                // Both rims face out. The common wheel axis for forward
+                // travel is +Y in body coordinates, including the right pair.
+                mesh.children.forEach((wheel,k)=>{
+                    const right=wheel.position.y<0;
+                    const steer=k>=2?p[k+12]:0;
+                    wheel.rotation.set(0,right?-p[10+k]:p[10+k],steer+(right?Math.PI:0),'ZYX');
+                });
             }
         }
         this.light.move(clock,cars);

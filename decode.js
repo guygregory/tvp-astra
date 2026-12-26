@@ -72,7 +72,7 @@ function unpack(buffer, offset, d, transfer) {
 
 self.onmessage = async ({data: {name}}) => {
     try {
-        const response = await fetch('./assets/' + name + '.bin');
+        const response = await fetch('./assets/' + name + '.bin' + self.location.search);
         if (!response.ok) throw new Error(name + ' not available');
         const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
         const bytes = await new Response(stream).arrayBuffer();
