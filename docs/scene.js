@@ -21,7 +21,9 @@ export async function init(canvas,plan,{progress,manual,ask,failure,tier:overrid
     const pref={antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false};
     // A canvas can only be bound to a single type of context. Test a tiny
     // separate surface before choosing the renderer for the actual view.
-    const preferred={portable:0,balanced:1,high:2}[new URLSearchParams(location.search).get('graphics')];
+    const levels={portable:0,balanced:1,high:2};
+    const requested=new URLSearchParams(location.search).get('graphics');
+    const preferred=Object.hasOwn(levels,requested)?levels[requested]:undefined;
     let tier=override??preferred;
     if(tier===undefined){
         const test=document.createElement('canvas');

@@ -95,4 +95,24 @@ python tests/browser.py --loop
 
 The browser test starts a temporary local HTTP server, checks the controls and watches one complete music and camera cycle. It can also run against an existing server with `--url`. The test writes no movie.
 
-GitHub Pages serves `main` from `/docs`. The domain is in [CNAME](../../docs/CNAME). All public assets are ordinary Git files under that folder. The native scene and source HDR images use Git LFS outside the publication folder.
+## Publish on GitHub Pages
+
+The editable site lives in [docs](../../docs) on `main`. GitHub Pages serves the root of the `gh-pages` branch, which contains only the contents of that directory. The domain is in [CNAME](../../docs/CNAME). The native scene and source HDR images use Git LFS outside the published site.
+
+After testing and pushing your changes to `main`, run the following from the repository root in a POSIX shell. This publishes the committed site directly from Git, leaves your working tree untouched and skips publication when the site is unchanged.
+
+```sh
+(
+  set -eu
+  git fetch origin refs/heads/main:refs/remotes/origin/main refs/heads/gh-pages:refs/remotes/origin/gh-pages
+  revision=$(git rev-parse origin/main)
+  site=$(git rev-parse "$revision:docs")
+  previous=$(git rev-parse origin/gh-pages)
+  if [ "$site" != "$(git rev-parse "$previous^{tree}")" ]; then
+    next=$(git commit-tree "$site" -p "$previous" -m "Publish viewer from $revision")
+    git push origin "$next:refs/heads/gh-pages"
+  fi
+)
+```
+
+Check [Pages deployments](https://github.com/guygregory/tvp-astra/actions/workflows/pages/pages-build-deployment) and run `python tests/browser.py --url https://tvpastra.guygregory.com/ --loop` once deployment has finished.

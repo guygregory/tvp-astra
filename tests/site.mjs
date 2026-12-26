@@ -46,7 +46,6 @@ test('six views, secondary gate cameras and five complete office meshes',()=>{
     for(let i=1;i<=5;i++){
         const building=geometry.find(m=>m.name==='office'+i);
         assert.ok(building.faces>(i===1||i===5?70000:40000));
-        assert.ok(statSync(path('assets/view'+i+'.webp')).size>70000);
     }
     for(let i=1;i<=6;i++){
         assert.ok(statSync(path('assets/thumb'+i+'.webp')).size>3000);

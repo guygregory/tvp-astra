@@ -2,6 +2,13 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
+  <script>
+    if (location.protocol === 'http:' && location.hostname === 'tvpastra.guygregory.com') {
+      const secure = new URL(location.href);
+      secure.protocol = 'https:';
+      location.replace(secure.href);
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d2134">
   <title>Microsoft Campus · Thames Valley Park, Reading</title>
@@ -10,6 +17,7 @@
   <meta property="og:description" content="An interactive 3D model of the five buildings, gardens and lake at Thames Valley Park.">
   <meta property="og:image" content="https://tvpastra.guygregory.com/assets/reading.jpg">
   <meta property="og:url" content="https://tvpastra.guygregory.com/">
+  <link rel="canonical" href="https://tvpastra.guygregory.com/">
   <meta property="og:type" content="website">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="preload" href="./assets/view2.webp" as="image" fetchpriority="high">
