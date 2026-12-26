@@ -260,20 +260,28 @@ static inline float bearing(float a,float b) {
 static inline float horizon(float y) {
     return 1.f-ROOT(MAX(.0f,1.f-y))*(1.f+y*(-.134808f+y*(.047756f-.011927f*y)));
 }
+static inline V skySample(const u32 *row,int x,float a,float b) {
+    // The next longitude after the final texel is in the same row.
+    int next=x==1535?0:x+1;
+    return lerp(lerp(color(row[x]),color(row[next]),a),
+                lerp(color(row[1536+x]),color(row[1536+next]),a),b);
+}
 static inline V sky(V ray) {
     float h=MAX(0.f,ray.y);
     float a0=1536.f*frac(.5f+(bearing(ray.x,-ray.z)-s->solar)/TAU);
     float b0=382.f*(1.f-horizon(h));
     int x=(int)a0;
     int y=(int)b0;
-    int i=1536*y+x;
+    const u32 *row=maps[2]+1536*y;
     float a1=frac(a0),b1=frac(b0);
-    V blue=lerp(lerp(color(maps[2][i]),color(maps[2][i+1]),a1),
-                lerp(color(maps[2][i+1536]),color(maps[2][i+1537]),a1),b1);
-    V gray=color(maps[2][i+1536*384]);
-    V day=lerp(mul(mul(blue,blue),V3(.94f,1.08f,1.21f)),mul(gray,gray),ease(.28f,.985f,s->cloud));
+    V blue=skySample(row,x,a1,b1);
+    V day=mul(mul(blue,blue),V3(.94f,1.08f,1.21f));
+    if(s->cloud>.28f){
+        V gray=skySample(row+1536*384,x,a1,b1);
+        day=lerp(day,mul(gray,gray),ease(.28f,.985f,s->cloud));
+    }
     if(s->sunset>.01f){
-        V red=color(maps[2][i+1536*768]);
+        V red=skySample(row+1536*768,x,a1,b1);
         day=lerp(day,mul(mul(red,red),V3(1.f,.83f,.84f)),s->sunset*(1.f-.79f*s->cloud));
     }
     V night=lerp(V3(.042f,.069f,.117f),V3(.003f,.008f,.029f),ROOT(h));

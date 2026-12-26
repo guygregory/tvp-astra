@@ -8,7 +8,7 @@ const shadowSize=1536, capacity=1200000;
 const frame=(exe,location,array)=>new Float32Array(exe.memory.buffer,location,array.length).set(array);
 
 export async function software(canvas){
-    const r=await fetch('./portable.wasm?v=3');
+    const r=await fetch('./portable.wasm?v=4');
     if(!r.ok)throw Error('Software graphics unavailable');
     const {instance}=await WebAssembly.instantiate(await r.arrayBuffer());
     return new Portable(canvas,instance.exports);

@@ -62,6 +62,9 @@ def main():
         expect(get('#start')).to_be_visible(timeout=60000)
         expect(get('#explore')).to_contain_text('Explore in 3D')
         expect(get('#viewer a[href*="openstreetmap.org"]')).to_have_count(0)
+        if options.graphics!='portable':
+            delta=page.evaluate((ROOT/'tests'/'sky.js').read_text())
+            assert delta<10,('Sky seam over Building 1',delta)
         click('#about')
         credit=get('#guide a[href="https://www.openstreetmap.org/copyright"]')
         expect(credit).to_be_in_viewport()

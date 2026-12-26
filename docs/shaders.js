@@ -55,9 +55,15 @@ vec3 skyRadiance(vec3 d) {
     float height=clamp(d.y,.002,1.);
     float a=atan(d.x,-d.z)-solar;
     vec2 tc=vec2(.5+a*.159154943,clamp(asin(height)*.63661977,.005,.996)*.33333333);
-    vec3 blue=texture2D(skyPlate,tc+vec2(0.,.66666667)).rgb;
-    vec3 gray=texture2D(skyPlate,tc+vec2(0.,.33333333)).rgb;
-    vec3 dusk=texture2D(skyPlate,tc).rgb;
+    // Longitude jumps by one turn at due south. RepeatWrapping handles the
+    // coordinates, but the mip filter also needs the short distance across
+    // that meridian. Otherwise it averages the entire atlas for a 2px strip.
+    vec2 dx=dFdx(tc),dy=dFdy(tc);
+    dx.x-=round(dx.x);
+    dy.x-=round(dy.x);
+    vec3 blue=textureGrad(skyPlate,tc+vec2(0.,.66666667),dx,dy).rgb;
+    vec3 gray=textureGrad(skyPlate,tc+vec2(0.,.33333333),dx,dy).rgb;
+    vec3 dusk=textureGrad(skyPlate,tc,dx,dy).rgb;
     // The textures are filmic LDR versions of linear environment maps.
     vec3 c=mix(blue*blue*vec3(.94,1.091,1.225),gray*gray,smoothstep(.28,.985,cloud));
     float s=max(.0,dot(d,sunRay));
