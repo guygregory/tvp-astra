@@ -39,7 +39,7 @@ const score=new Score(sound);
 let api,plan,ready=false,flat=false,opening=true,mode='explore';
 let selected=0,gateAngle=0,gateStart=0,setting='day',environment;
 let notifyTimer,hideTimer,skipTimer,frameId,previous=0,dirty=true,concealed=false;
-let currentPoster=0,currentSlide=0,requestShot=false,failed=false;
+let currentPoster=1,currentSlide=null,requestShot=false,failed=false;
 const usable=()=>!!api && !flat;
 const touring=()=>mode==='film';
 
@@ -153,7 +153,7 @@ function splash(open) {
     $('title').disabled=open;
     if(api)api.nav.controls.enabled=usable() && !open;
     if(open){
-        still(0,0);
+        still(1);
         show('toast',false);
         hide(false);
     } else {
@@ -188,7 +188,7 @@ function sync(){
     if(api)api.nav.controls.enabled=usable()&&!opening;
     sound();
 }
-function change(next,autoplay=false){
+function change(next){
     const before=mode;
     panel(false);
     api?.nav.stop();
@@ -196,7 +196,7 @@ function change(next,autoplay=false){
     mode=next;
     if(mode!=='explore')indicate(null);
     if(opening)splash(false);
-    if(touring())score.start(autoplay);
+    if(touring())score.start();
     if(touring() || before==='film' || next==='gate' || before==='gate')applyLight();
     wake();
     sync();
@@ -346,7 +346,7 @@ function fallback(error){
         indicate(i);
     }
     sync();
-    if(opening)startVisit();
+    if(opening)link();
     if(touring())ask();
 }
 function skip(){
@@ -501,18 +501,10 @@ if(matchMedia('(pointer: coarse)').matches){
     write('dragTip','Drag to orbit');
     write('zoomTip','Pinch to zoom');
 }
-function startVisit(){
-    if(location.hash || desired || reduced.matches || guide.open){
-        link();
-        return;
-    }
-    // Prepare the first draw before starting the five-second rise.
-    if(usable())api.render(0,performance.now(),'film',0);
-    change('film',true);
-}
 async function load(){
     try {
         progress(2);
+        if(!navigator.connection?.saveData)score.preload();
         skipTimer=setTimeout(()=>{if(!ready && !failed)show('skip',true);},7500);
         const scene=await import('./scene.js');
         plan=await scene.manifest();
@@ -525,8 +517,10 @@ async function load(){
         if(Object.hasOwn(scenes,desired))setting=desired;
         applyLight();
         if(setting==='live')weather.refresh();
-        if(!flat)startVisit();
-        if(!navigator.connection?.saveData)score.preload();
+        if(!flat)link();
+        // Prepare the first frame behind the Building 1 poster. Leave both
+        // clocks stopped until Play can unlock audio on the visitor's tap.
+        if(opening && usable() && setting==='day')api.render(0,performance.now(),'film',0);
     }catch(e){fallback(e);}
 }
 load();

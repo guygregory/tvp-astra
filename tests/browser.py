@@ -48,11 +48,18 @@ def main():
         # should make a single gapless source per play, after a user gesture.
         page.add_init_script("""{
             const original=AudioBufferSourceNode.prototype.start;
+            const resume=AudioContext.prototype.resume;
             window.music=[];
+            window.unlocks=[];
+            window.starts=[];
             AudioBufferSourceNode.prototype.start=function(...args) {
                 window.music.push(this);
-                window.joinOffset=args[1];
+                window.starts.push(args[1]);
                 return original.apply(this,args);
+            };
+            AudioContext.prototype.resume=function() {
+                window.unlocks.push(navigator.userActivation.isActive);
+                return resume.apply(this,arguments);
             };
         }""")
         target=url+'?graphics='+options.graphics
@@ -148,24 +155,31 @@ def main():
         page.keyboard.press('Escape')
         click('#title')
         assert page.evaluate('music.length')==0
-        # A regular visit should start moving at the entrance without a click.
-        # Unmuting joins the running film. Direct links still take precedence.
+        # The welcome still is Building 1. A deliberate click unlocks the
+        # score and starts the rise by the roadside sign.
         page.emulate_media(reduced_motion='no-preference')
         page.goto(target)
-        expect(get('#cinematic')).to_have_attribute('aria-pressed','true',timeout=60000)
+        expect(get('#begin')).to_be_visible(timeout=60000)
+        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
+        expect(get('#musicNote')).to_be_visible()
+        expect(get('#cinematic')).to_have_attribute('aria-pressed','false')
+        assert page.evaluate('music.length===0 && unlocks.length===0')
+        click('#begin')
+        expect(get('#cinematic')).to_have_attribute('aria-pressed','true')
         expect(get('#intro')).to_be_hidden()
-        expect(get('#sound')).to_have_attribute('aria-label','Play music (M)')
-        assert page.evaluate('music.length')==0
-        page.wait_for_function("new DOMMatrix(getComputedStyle(document.querySelector('#filmLine b')).transform).a>.012")
-        page.keyboard.press('m')
+        expect(get('#sound')).to_have_attribute('aria-label','Mute music (M)')
         page.wait_for_function('music.length===1 && music[0].context.state==="running"')
-        assert page.evaluate('joinOffset')>.4
+        assert page.evaluate('unlocks[0] && music[0].loop && starts[0]===0')
+        page.wait_for_function("new DOMMatrix(getComputedStyle(document.querySelector('#filmLine b')).transform).a>.012")
         page.keyboard.press('Escape')
         expect(get('#cinematic')).to_have_attribute('aria-pressed','false')
+        click('#title')
+        expect(get('#begin')).to_be_visible()
+        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
         page.goto(target+'#building-5')
         expect(get('[data-view="5"]')).to_have_attribute('aria-pressed','true',timeout=60000)
         expect(get('#cinematic')).to_have_attribute('aria-pressed','false')
-        print('Silent autoplay, score synchronisation and direct entry passed',flush=True)
+        print('Building 1 welcome, user-initiated music and direct entry passed',flush=True)
         # Simulate a device with neither WebGL nor a gzip stream decoder.
         page.add_init_script("Object.defineProperty(window,'DecompressionStream',{value:undefined})")
         page.emulate_media(reduced_motion='reduce')
@@ -177,10 +191,18 @@ def main():
         expect(get('#poster')).to_have_attribute('src','./assets/view6.webp')
         page.emulate_media(reduced_motion='no-preference')
         page.goto(target)
-        expect(get('#cinematic')).to_have_attribute('aria-pressed','true',timeout=30000)
+        expect(get('#begin')).to_have_text('Play slideshow',timeout=30000)
+        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
+        assert page.evaluate('music.length===0 && unlocks.length===0')
+        click('#begin')
+        expect(get('#cinematic')).to_have_attribute('aria-pressed','true')
         expect(get('#poster')).to_have_attribute('src','./assets/film/1.webp')
+        page.wait_for_function('music.length===1 && music[0].context.state==="running"')
+        assert page.evaluate('unlocks[0] && starts[0]===0')
         expect(get('#poster')).to_have_attribute('src','./assets/film/2.webp',timeout=10000)
-        assert page.evaluate('music.length')==0
+        page.keyboard.press('Escape')
+        click('#title')
+        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
         assert not errors,errors
         print('Narrow layouts, hash links and fallback passed',flush=True)
         browser.close()

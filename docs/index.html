@@ -20,15 +20,16 @@
   <link rel="canonical" href="https://tvpastra.guygregory.com/">
   <meta property="og:type" content="website">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="preload" href="./assets/film/1.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="./assets/view2.webp" as="image" fetchpriority="high">
   <link rel="preload" href="./assets/title.svg" as="image">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=5">
   <!-- Keep both renderers on the same motion and lighting formats. -->
   <script type="importmap">
     {"imports":{
       "./scene.js":"./scene.js?v=2",
       "./world.js":"./world.js?v=3",
       "./motion.js":"./motion.js?v=2",
+      "./score.js":"./score.js?v=5",
       "./lighting.js":"./lighting.js?v=3",
       "./shaders.js":"./shaders.js?v=4",
       "./portable.js":"./portable.js?v=4"
@@ -75,7 +76,7 @@
 </svg>
 <main id="viewer" aria-label="Thames Valley Park">
   <canvas id="world" tabindex="-1" aria-label="Interactive campus. Drag to orbit, scroll to zoom, right drag to pan. Use Home to return to the entrance."></canvas>
-  <img id="poster" src="./assets/film/1.webp" fetchpriority="high" alt="The Microsoft sign at the entrance to Thames Valley Park">
+  <img id="poster" src="./assets/view2.webp" fetchpriority="high" alt="Building 1 and its glazed entrance at Thames Valley Park">
   <div class="edges"></div>
   <header>
     <button id="title" disabled title="Return to title screen" aria-label="Microsoft Campus, return to title screen">
@@ -193,6 +194,6 @@
   <p><em>Thames Reach</em> is an original instrumental created with ElevenLabs. <a href="./assets/thames-reach.mp3" target="_blank" rel="noopener noreferrer">Listen to the score</a>.</p>
   <p class="fine">Contains Environment Agency information under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>. Skies and surface textures from <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">Poly Haven</a>. <a href="https://github.com/guygregory/tvp-astra" target="_blank" rel="noopener noreferrer">Model, sources and credits</a>.</p>
 </dialog>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=5"></script>
 </body>
 </html>
