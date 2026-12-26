@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {DURATION,filmFrame,traffic,pose,angle} from '../docs/motion.js';
+import {DURATION,filmFrame,filmShot,aerialShot,traffic,pose,angle,edgeDistance,terrain,toWeb} from '../docs/motion.js';
+import {Navigation} from '../docs/navigation.js';
+import {Fountain} from '../docs/fountain.js';
+import {Box3,Raycaster,Vector3} from '../docs/vendor/engine.js';
 import {atmosphere,sunshine,Weather} from '../docs/weather.js';
 
 const path=name=>new URL('../docs/'+name,import.meta.url);
@@ -58,12 +61,7 @@ test('six views, secondary gate cameras and five complete office meshes',()=>{
         assert.ok(m.palette.every(i=>i<project.materials.length));
     }
 });
-test('roundabout sign has a single 6.03 m facing sheet on each side',()=>{
-    const d=geometry.find(m=>m.name==='gateway');
-    const panel=project.materials.findIndex(a=>a[0]==='Monument panel');
-    const indices=[];
-    d.palette.forEach((m,i)=>{if(m===panel)indices.push(i);});
-    assert.equal(indices.length,12);
+function meshData(d){
     function column(start,n,column){
         let total=0;
         const q=j=>d.raw[d.begin+start+n*(column*4+j)+i];
@@ -77,6 +75,15 @@ test('roundabout sign has a single 6.03 m facing sheet on each side',()=>{
     }
     const coords=[0,1,2].map(k=>column(d.xyz,d.vertices,k));
     const index=column(d.index,d.faces*3,0);
+    return {coords,index};
+}
+test('roundabout sign has a single 6.03 m facing sheet on each side',()=>{
+    const d=geometry.find(m=>m.name==='gateway');
+    const panel=project.materials.findIndex(a=>a[0]==='Monument panel');
+    const indices=[];
+    d.palette.forEach((m,i)=>{if(m===panel)indices.push(i);});
+    assert.equal(indices.length,12);
+    const {coords,index}=meshData(d);
     const length=(a,b)=>Math.hypot(...coords.map(q=>(q[a]-q[b])/d.unit));
     const faces=indices.map(i=>index.slice(3*i,3*i+3));
     const edges=faces.flatMap(v=>v.map((a,j)=>length(a,v[(j+1)%3])));
@@ -84,12 +91,153 @@ test('roundabout sign has a single 6.03 m facing sheet on each side',()=>{
     assert.equal(widths.length,8);
     assert.equal(new Set(faces.flat()).size,8);
 });
+test('Building 1 has two side-mounted rails, an open canopy and a flush revolving door',()=>{
+    const d=geometry.find(m=>m.name==='office1');
+    const {coords:[xs,ys,zs],index}=meshData(d);
+    const angle=186.36*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    const pts=xs.map((x,i)=>{
+        const east=x/d.unit+64.1,north=ys[i]/d.unit+56.85;
+        return [c*east+s*north,c*north-s*east,zs[i]/d.unit+.03];
+    });
+    const rails=new Set(),plates=new Set(),drum=new Set(),blades=new Set();
+    const near=(x,y)=>Math.abs(x-y)<.001;
+    for(let i=0;i<d.faces;i++){
+        const mat=project.materials[d.palette[i]][0];
+        const tri=index.slice(3*i,3*i+3).map(k=>pts[k]);
+        const span=Math.max(...tri.map(v=>v[0]))-Math.min(...tri.map(v=>v[0]));
+        for(const [x,y,z] of tri){
+            // No lobby glazing, posts or frames on either side of the landing.
+            if(Math.abs(x)<2.78 && y> -1.76 && y<4.01 && z>.16 && z<3.55)
+                assert.fail('Enclosure below the canopy at '+[x,y,z]);
+            if(mat==='Slate' && near(span,10.608) && near(Math.abs(y-3.05),.052)){
+                assert.ok(i<d.coarse);
+                assert.ok(near(Math.abs(x),5.304));
+                rails.add(Math.round(z*1000));
+            }
+            if(mat==='Zinc' && near(Math.abs(x),5.304) && near(Math.abs(y-3.05),.127))
+                plates.add(Math.sign(x));
+            if(mat.startsWith('MS '))assert.ok(y>2.83 && y<3);
+            if(mat==='Zinc' && near(z,2.55) && near(Math.hypot(x,y-5.77),1.72))
+                drum.add(y);
+            if(mat==='Entrance glass' && near(Math.hypot(x,y-5.77),1.673))
+                blades.add(Math.round(Math.atan2(y-5.77,x)*100));
+        }
+    }
+    assert.deepEqual([...rails].sort(),[12878,12944,13256,13322]);
+    assert.deepEqual([...plates].sort(),[-1,1]);
+    closeto(Math.min(...drum),4.05,.001);
+    closeto(Math.max(...drum),7.49,.001);
+    assert.equal(blades.size,4);
+});
+test('both inner walls of each recessed entrance are mostly matte silver with inset windows',()=>{
+    const silver=project.materials.findIndex(([name])=>name==='Matte silver');
+    assert.ok(silver>=0 && project.materials[silver][3]>.55);
+    const openings=[
+        [1,-64.1,-56.85,186.36,5.4,4.05,15.41,2],
+        [4,95.15,66.25,257.64,5.4,1.4,15.98,1],
+        [5,95.6,128.15,280.83,5.65,5.9,15.98,3],
+    ];
+    for(const [id,e,n,angle,width,depth,height,bays] of openings){
+        const mesh=geometry.find(m=>m.name==='office'+id);
+        const {coords:[xs,ys,zs],index}=meshData(mesh);
+        const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180);
+        const point=k=>{
+            const x=xs[k]/mesh.unit-e,y=ys[k]/mesh.unit-n;
+            return [c*x+s*y,c*y-s*x,zs[k]/mesh.unit];
+        };
+        const left={area:0,windows:0},right={area:0,windows:0};
+        for(let i=0;i<mesh.faces;i++){
+            const panel=mesh.palette[i]===silver;
+            if(!panel && project.materials[mesh.palette[i]][0]!=='Vision 1')continue;
+            const tri=index.slice(i*3,i*3+3).map(point);
+            const side=Math.sign(tri[0][0]);
+            const wall=side<0?left:right;
+            if(!tri.every(([x,y])=>Math.abs(side*x-width-(panel?-.052:.102))<.001 && y>=0 && y<=depth))continue;
+            const [[,a,b],[,d,f],[,g,h]]=tri;
+            const area=-side*((d-a)*(h-b)-(f-b)*(g-a))*.5;
+            assert.ok(area>0);
+            if(panel){
+                assert.ok(i<mesh.coarse);
+                wall.area+=area;
+            }else wall.windows++;
+        }
+        for(const wall of [left,right]){
+            assert.ok(wall.area>depth*height*.57 && wall.area<depth*height*.8);
+            assert.equal(wall.windows,4*bays*2);
+        }
+        closeto(left.area,right.area,.02);
+    }
+    for(const id of [2,3])assert.ok(!geometry.find(m=>m.name==='office'+id).palette.includes(silver));
+});
+test('the fountain rises, falls and loops on the same clock in both renderers',()=>{
+    const jet=project.materials.findIndex(m=>m[0]==='Jet');
+    assert.ok(jet>=0);
+    for(const tier of [0,1,2]){
+        const water=new Fountain(jet,tier);
+        const draw=t=>water.update(t,-9.8,7.95,3.76);
+        draw(27.5);
+        const frame=water.position.slice();
+        assert.equal(frame.length,water.sizes[0]*9);
+        assert.ok(frame.every(Number.isFinite));
+        assert.equal(water.stamp[0],jet);
+        draw(27.5+1/24);
+        let up=0,down=0,splash=0,peak=0;
+        for(let i=2;i<frame.length;i+=18){
+            if(frame[i]>1 && water.position[i]-frame[i]>.08)up++;
+            if(frame[i]>1 && frame[i]-water.position[i]>.08)down++;
+            if(frame[i]<.14 && Math.hypot(frame[i-2],frame[i-1])>2)splash++;
+            peak=Math.max(peak,frame[i]);
+        }
+        assert.ok(up>500 && down>500 && splash>200);
+        assert.ok(peak>3.9 && peak<5.3);
+        draw(27.5+DURATION);
+        assert.deepEqual(water.position,frame);
+    }
+});
+test('the raised kerb below the sign follows a continuous curve',()=>{
+    const d=geometry.find(m=>m.name==='gateway');
+    const {coords:[xs,ys],index}=meshData(d);
+    // Measure the road-facing edge in the published mesh every half metre.
+    const edge=[];
+    for(let i=0;i<d.sizes[0];i++){
+        if(project.materials[d.palette[i]][0]!=='Kerb')continue;
+        for(let j=0;j<3;j++){
+            const a=index[3*i+j],b=index[3*i+(j+1)%3];
+            if(xs[a]===xs[b])continue;
+            edge.push([xs[a]/d.unit,ys[a]/d.unit,xs[b]/d.unit,ys[b]/d.unit]);
+        }
+    }
+    let previous,heading;
+    // Begin just beyond the separate splitter island at the roundabout.
+    for(let x=-204;x<=-168.5;x+=.5){
+        const y=Math.min(...edge.filter(([a,,b])=>(x-a)*(x-b)<=0)
+            .map(([a,u,b,v])=>u+(x-a)*(v-u)/(b-a)));
+        assert.ok(Number.isFinite(y),`Gap in entrance kerb at ${x} m`);
+        if(previous!==undefined){
+            const angle=Math.atan2(y-previous,.5);
+            if(heading!==undefined)assert.ok(Math.abs(angle-heading)<2*Math.PI/180,`Sharp bend at ${x} m`);
+            heading=angle;
+        }
+        previous=y;
+    }
+});
 test('45-second tour closes exactly, including traffic, with no repeated final frame',()=>{
     assert.equal(project.film.length,9);
     assert.equal(project.film[0][0],0);
     assert.equal(project.film.at(-1)[1],DURATION);
-    assert.deepEqual(project.film.at(-1)[5],project.film[0][3]);
+    assert.deepEqual(project.film.map(c=>c[2]),['Entrance','Five buildings','Headquarters',
+        'Crown','Across the arc','On the water','NOW','Roofscape','The lake']);
+    project.film.forEach(([start,end],i)=>{
+        assert.deepEqual([start,end],[5*i,5*(i+1)]);
+        assert.ok(statSync(path('assets/film/'+(i+1)+'.webp')).size>25000);
+    });
     assert.deepEqual(filmFrame(project.film,DURATION),filmFrame(project.film,0));
+    // The aerial move resumes after the entrance cutaway at the same
+    // position, velocity and zoom as the end of the lake shot.
+    const lake=project.film.at(-1),reveal=project.film[1];
+    assert.deepEqual(lake[5],reveal[3]);
+    const incoming=lake[4].flat(),outgoing=reveal[4].flat();
+    reveal[3].flat().forEach((v,i)=>closeto(v-incoming[i],outgoing[i]-v));
     for(let frame=0;frame<24*DURATION;frame++) {
         const sec=frame/24;
         const [eye,aim,lens]=filmFrame(project.film,sec);
@@ -145,6 +293,137 @@ test('cars stop, wait, pass under a raised arm and clear the rear bumper before 
             }
         }
     }
+});
+const survey=JSON.parse(gunzipSync(readFileSync(path('../ThamesValleyPark/Construction/Data/reading.json.gz'))));
+const carPark=id=>survey.find(([kind,way])=>kind==='land' && way===id)[3];
+test('the two car parks beyond Building 5 stay empty while its front court is in use',()=>{
+    const cars=Object.values(data).filter(d=>/^place\/(Saloon|Estate|Hatch)-/.test(d.name));
+    function occupied(id){
+        const polygon=carPark(id);
+        return cars.some(({values,width})=>{
+            for(let i=0;i<values.length;i+=width){
+                if(edgeDistance(polygon,values[i],values[i+1])<=0)return true;
+            }
+            return false;
+        });
+    }
+    assert.equal(occupied(256100405),false);
+    assert.equal(occupied(905915231),false);
+    assert.equal(occupied(256100003),true);
+});
+function navigation(){
+    const canvas=Object.assign(new EventTarget(),{
+        clientWidth:1280,clientHeight:488,style:{},ownerDocument:new EventTarget(),getRootNode(){return this;}
+    });
+    return new Navigation(canvas,project,{},()=>{},()=>{});
+}
+test('the sign stays in frame throughout the rise and the aerial shots fit all five buildings',()=>{
+    const nav=navigation();
+    const sign=geometry.find(m=>m.name==='gateway');
+    const {coords,index}=meshData(sign);
+    const panel=[];
+    sign.palette.forEach((m,i)=>{
+        if(['Monument panel','Satin plinth'].includes(project.materials[m][0]))
+            for(const j of index.slice(i*3,i*3+3))
+                panel.push(new Vector3(...toWeb(coords.map(q=>q[j]/sign.unit))));
+    });
+    assert.ok(panel.length);
+    // Include the full extents of every detail level, even projecting
+    // parapets, sunshades and the below-ground corners of the foundations.
+    const buildings=geometry.filter(m=>m.name.startsWith('office')).flatMap(m=>{
+        const [xs,ys,zs]=meshData(m).coords.map(axis=>[
+            axis.reduce((a,b)=>Math.min(a,b))/m.unit,axis.reduce((a,b)=>Math.max(a,b))/m.unit
+        ]);
+        return xs.flatMap(x=>ys.flatMap(y=>zs.map(z=>new Vector3(...toWeb([x,y,z])))));
+    });
+    assert.equal(buildings.length,5*8);
+    const parks=[256100405,905915231].flatMap(carPark).map(([x,y])=>
+        new Vector3(...toWeb([x,y,terrain(data.ground,x,y)])));
+    const p=new Vector3();
+    for(const [w,h] of [[1280,488],[1920,1080],[3440,1440],[3840,1080],[1280,1000],[768,1024],[390,844],[280,1000]]){
+        nav.resize(w,h);
+        let previous=-Infinity;
+        for(const [start,end,name] of project.film){
+            if(!['Entrance','Five buildings','The lake'].includes(name))continue;
+            const entrance=name==='Entrance';
+            for(let f=start*24;f<end*24;f++){
+                nav.update(0,f/24);
+                nav.camera.updateMatrixWorld();
+                if(entrance){
+                    assert.ok(nav.position.y>previous);
+                    previous=nav.position.y;
+                    // Portrait framing follows the sign, without panning
+                    // far enough to reveal the distant car parks on the left.
+                    for(const corner of parks)assert.ok(p.copy(corner).project(nav.camera).x < -1);
+                }else closeto(nav.camera.projectionMatrix.elements[0],nav.lens/18);
+                for(const point of entrance?panel:buildings){
+                    p.copy(point).project(nav.camera);
+                    assert.ok(Math.abs(p.x)<.95 && Math.abs(p.y)<.94 && Math.abs(p.z)<1,
+                        `${name} cropped at ${w}×${h}, frame ${f+1}`);
+                }
+            }
+        }
+    }
+    nav.controls.dispose();
+});
+test('Cinematic excludes the empty car parks even on a wide phone',()=>{
+    const nav=navigation();
+    const camera=nav.camera;
+    // Sample along the edges too. A strip can appear around the side of
+    // Building 5 while both ends of that strip are hidden.
+    const boundary=[];
+    for(const polygon of [carPark(256100405),carPark(905915231)]){
+        for(let i=1;i<polygon.length;i++){
+            const [x,y]=polygon[i-1],[u,v]=polygon[i];
+            const steps=Math.ceil(Math.hypot(u-x,v-y)/2);
+            for(let k=0;k<steps;k++){
+                const a=x+(u-x)*k/steps,b=y+(v-y)*k/steps;
+                boundary.push(new Vector3(...toWeb([a,b,terrain(data.ground,a,b)+.05])));
+            }
+        }
+    }
+    // Trace against the lowest detail meshes, ignoring vertical cropping.
+    // Only the two aerial shots can rely on the additional tree cover.
+    function obstacles(name){
+        const d=geometry.find(m=>m.name===name);
+        const {coords,index}=meshData(d);
+        const vertex=i=>new Vector3(...toWeb(coords.map(q=>q[i]/d.unit)));
+        const groups=[];
+        // Skip whole groups of nearby triangles when the ray misses their box.
+        for(let i=0;i<d.coarse;i+=128){
+            const faces=[];
+            for(let j=i;j<Math.min(d.coarse,i+128);j++){
+                if(project.materials[d.palette[j]][2]==='leaf')continue;
+                faces.push(index.slice(3*j,3*j+3).map(vertex));
+            }
+            if(faces.length)groups.push({faces,box:new Box3().setFromPoints(faces.flat())});
+        }
+        return groups;
+    }
+    const walls=['office5','office4'].flatMap(obstacles);
+    const screened=[...obstacles('filmGrove'),...walls];
+    const {ray}=new Raycaster(),hit=new Vector3(),p=new Vector3();
+    for(let frame=0;frame<24*DURATION;frame++){
+        nav.update(0,frame/24);
+        camera.updateMatrixWorld();
+        const scale=camera.projectionMatrix.elements[0];
+        closeto(scale,nav.lens/18);
+        const cover=aerialShot(filmShot(project.film,frame/24)[2])?screened:walls;
+        ray.origin.copy(camera.position);
+        for(const point of boundary){
+            p.copy(point).applyMatrix4(camera.matrixWorldInverse);
+            if(Math.abs(p.x)*scale>=-p.z)continue;
+            ray.direction.subVectors(point,ray.origin).normalize();
+            const distance=ray.origin.distanceToSquared(point);
+            const hidden=cover.some(({box,faces})=>ray.intersectsBox(box) &&
+                faces.some(([a,b,c])=>ray.intersectTriangle(a,b,c,false,hit) &&
+                    ray.origin.distanceToSquared(hit)<distance));
+            assert.ok(hidden,`Exposed car park at frame ${frame+1}`);
+        }
+    }
+    nav.stop();
+    assert.ok(camera.projectionMatrix.elements[0]<nav.lens/18);
+    nav.controls.dispose();
 });
 test('sparse traffic by day and closed, empty lanes after sunset',()=>{
     for(let i=0;i<252;i++){

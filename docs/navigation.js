@@ -1,5 +1,5 @@
 import { PerspectiveCamera, OrbitControls, Vector3, Spherical, MathUtils } from './vendor/engine.js';
-import { angle, blend, clamp, ease, edgeDistance, filmFrame, terrain, toWeb } from './motion.js';
+import { aerialShot, angle, blend, clamp, ease, edgeDistance, filmFrame, filmShot, terrain, toWeb } from './motion.js';
 
 const fromSite=point=>new Vector3(...toWeb(point));
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -37,24 +37,41 @@ export class Navigation {
         this.camera.aspect=Math.max(.28,w/Math.max(1,h));
         this.focus(this.lens);
     }
-    focus(lens) {
+    focus(lens,shot=null) {
         this.lens=lens;
         const a=this.camera.aspect;
-        // Blender's 36 mm sensor is horizontal. On a phone, back the
-        // sensor off a little to keep the whole frontage in the frame.
-        const gate=36/Math.max(1.32,Math.min(2.12,a));
-        let fov=2*Math.atan(gate/(2*lens));
-        if(a<1.32)fov*=1+.58*clamp(1.32-a);
-        this.camera.fov=Math.min(94,MathUtils.radToDeg(fov));
+        if(aerialShot(shot)){
+            // Fit Blender's full 36 mm horizontal frame, even in portrait.
+            this.camera.fov=MathUtils.radToDeg(2*Math.atan(18/(a*lens)));
+        }else{
+            // Only free navigation can reveal more on an ultrawide display.
+            const gate=36/Math.max(1.32,shot?a:Math.min(2.12,a));
+            let fov=2*Math.atan(gate/(2*lens));
+            if(a<1.32)fov*=1+.58*clamp(1.32-a);
+            // Keep at least 20 mm of the horizontal frame for the sign.
+            if(shot==='Entrance')fov=Math.max(fov,2*Math.atan(10/(a*lens)));
+            if(shot==='On the water')fov=Math.max(fov,2*Math.atan(10/(a*lens)));
+            this.camera.fov=Math.min(94,MathUtils.radToDeg(fov));
+        }
         this.camera.updateProjectionMatrix();
     }
-    place([eye,target,lens]) {
+    place([eye,target,lens],shot=null) {
         this.position.copy(fromSite(eye));
         this.aim.copy(fromSite(target));
-        this.focus(lens);
-        // Keep the sign visible on a portrait device. On a narrow frame,
-        // the horizontal centre of the original photograph clips its left edge.
-        if(this.camera.aspect<1.16 && eye[0]<-201 && eye[1]<-40 && eye[2]<1){
+        this.focus(lens,shot);
+        // Follow the sign throughout the rise, including above the height
+        // of the entrance bookmark. Keep its base clear of the film controls.
+        if(shot==='Entrance'){
+            const width=2*lens/this.camera.projectionMatrix.elements[0];
+            this.aim.z=blend(this.aim.z,37.449,clamp((36-width)/18));
+            this.aim.y=blend(this.aim.y,-2.76,clamp((this.camera.aspect-2.24)/1.44));
+        }else if(shot==='On the water'){
+            // Match the 3.6 mm vertical shift of the film camera, keeping
+            // both the crown and the splash in the frame on a wide screen.
+            const p=this.position,d=Math.hypot(this.aim.x-p.x,this.aim.z-p.z);
+            const shift=3.6+2.34*clamp((this.camera.aspect-16/9)/.84);
+            this.aim.y=p.y+d*Math.tan(Math.atan2(this.aim.y-p.y,d)-Math.atan(shift/lens));
+        }else if(this.camera.aspect<1.16 && eye[0]<-201 && eye[1]<-40 && eye[2]<1){
             this.aim.x=blend(this.aim.x,-189.62,clamp((1.16-this.camera.aspect)*1.82));
             this.aim.z=blend(this.aim.z,37.45,clamp((1.16-this.camera.aspect)*1.82));
             this.aim.y=blend(this.aim.y,-2.61,clamp((1.16-this.camera.aspect)*1.82));
@@ -92,6 +109,7 @@ export class Navigation {
         this.flight=null;
         this.orbit=null;
         this.moving=false;
+        this.focus(this.lens);
         this.ask();
     }
     go(view,jump=false) {
@@ -140,7 +158,8 @@ export class Navigation {
         this.driving=true;
         try {
             if(seconds!==null){
-                this.place(filmFrame(this.plan.film,seconds));
+                const shot=filmShot(this.plan.film,seconds);
+                this.place(filmFrame(this.plan.film,seconds,shot),shot[2]);
                 return;
             }
             const f=this.flight;

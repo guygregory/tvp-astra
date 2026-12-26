@@ -109,7 +109,7 @@ class Portable {
                 if(!record){
                     record=[this.upload(a.position.array),this.upload(a.stamp.array)];
                     this.cache.set(a.position,record);
-                }
+                }else if(mesh===world.plume)frame(gl,record[0],a.position.array);
                 frame(gl,this.model,mesh.matrixWorld.elements);
                 const repeated=!!mesh.instanceMatrix,n=repeated?mesh.count:1;
                 if(repeated)frame(gl,this.placements,mesh.instanceMatrix.array.subarray(0,n*16));

@@ -379,8 +379,21 @@ void main(){
         } else image=reflected(r,.8);
         lit=mix(lit*vec3(.47,.71,.695),image,clamp(.287+.681*edge,.133,.92));
         lit+=sunTint*sunPower*direct*pow(sat(dot(sunRay,r)),376.)*2.;
+        if(len<5. && point.y< -4.97){
+            // Short ripples and bubbles follow the two landing zones.
+            vec2 q=p-vec2(-37.85,-80.935);
+            float radius=length(q);
+            float drift=noise2(q*5.+disturb*2.)-.5;
+            float wave=sin(radius*23.-phase*107.+3.*drift);
+            float bubbles=noise2(q*31.+vec2(cos(phase*17.),sin(phase*17.))*3.);
+            float ring=1.-smoothstep(.06,.56,abs(radius-3.11+.36*drift));
+            float foam=max(ring,1.-smoothstep(.16,.75,abs(radius-.92)));
+            float air=foam*smoothstep(.26,.88,bubbles+.1*wave);
+            lit*=1.+.073*wave*(1.-smoothstep(3.,4.7,radius));
+            lit=mix(lit,vec3(.68,.81,.90)*(.08+.88*daylight),.64*air);
+        }
     }else if(kind==SPRAY_M){
-        lit+=vec3(.169,.199,.215)*daylight+vec3(.045,.072,.107)*lamps;
+        lit=vec3(.82,.92,1.)*(.12+.81*ao)*(.06+.94*daylight)+vec3(.045,.072,.107)*lamps;
     }else if(kind==LAMP_M || kind==INTERIOR_M){
         float strength=kind==INTERIOR_M?.47:abs(detail.w-columnId)<.3?2.1:1.134;
         lit+=base*(lamps*strength+.073*daylight);
@@ -409,6 +422,11 @@ void main(){
     }
     float distanceAir=range*obscurity;
     float mist=1.-exp(-distanceAir*(.56+sat(distanceAir)));
-    gl_FragColor=vec4(displayColour(mix(lit,mistColour,mist)),kind==SPRAY_M?.58:1.);
+    float alpha=1.;
+    if(kind==SPRAY_M){
+        vec2 offset=abs(2.*detail.yz-1.);
+        alpha=.73*(1.-smoothstep(.21,1.,offset.y))*(1.-smoothstep(.66,1.,offset.x));
+    }
+    gl_FragColor=vec4(displayColour(mix(lit,mistColour,mist)),alpha);
 }
 `;

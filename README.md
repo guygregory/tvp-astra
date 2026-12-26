@@ -8,7 +8,11 @@ An independent exterior study of the five buildings around the lake at Thames Va
 
 ## Visit the campus
 
-Choose **Play cinematic** for a 45-second, nine-shot loop. The film uses fixed summer light. *Thames Reach*, an original instrumental made with ElevenLabs, starts with the tour. The camera and the score share a clock. Click or touch the scene to take control, or press Escape. Your previous lighting returns.
+Watch the [45-second preview and see the nine shots](ThamesValleyPark/Cinematic/README.md) or open the [live 3D tour](https://tvpastra.guygregory.com/).
+
+The 45-second tour starts automatically in summer daylight. The camera rises beside the Microsoft entrance sign, then cuts to all five buildings around the lake. Select the speaker or press **M** to hear *Thames Reach*, an original instrumental made with ElevenLabs. The score joins the film at the current frame. Click or touch the scene to take control, or press Escape.
+
+Links to specific views open directly. With reduced motion enabled, choose **Play cinematic** to start the tour. Select the campus title to return to these options at any time.
 
 Choose **Explore in 3D** to start beside the Microsoft sign. Drag to orbit, right-drag to pan and scroll to zoom. On a touch screen, drag with one finger, slide with two or pinch. The camera button saves a clean image without the controls.
 
@@ -44,7 +48,7 @@ git lfs pull
 
 Read the opening notes in Blender’s Text Editor. Collection 00 holds the cameras and lighting. Collections 01–05 hold the office envelopes. Collection 16 contains the lodge and two moving arms. Collection 17 contains the entrance sign, rail, kerbs and planting. Collection 99 supplies the linked mesh library. **Summer foliage** in Scene custom properties selects full or bare deciduous trees.
 
-The timeline covers frames 1–1080 at 24 fps. The matching frame at 1081 is a handle. Camera markers carry the cut. Scrub the timeline to inspect the animation. The website runs its own real-time version and needs no video file.
+The timeline covers frames 1–1080 at 24 fps. The lake camera’s handle at 1081 matches the first aerial frame at 121. The five-second entrance shot plays between those views on each loop. Camera markers carry the cut. Scrub the timeline to inspect the animation. The website runs its own real-time version and needs no video file.
 
 ## Run the website locally
 
@@ -54,7 +58,7 @@ The complete GitHub Pages site lives in [docs](docs). From the repository root r
 python -m http.server 8080 --directory docs --bind 127.0.0.1
 ```
 
-Open [localhost:8080](http://127.0.0.1:8080/). Use HTTP so that the browser can load its modules, workers and geometry bundles. No build or API key is needed. The normal renderer is Three.js with WebGL 2. The viewer also includes a small WebAssembly software renderer and six pre-rendered stills for less capable browsers.
+Open [localhost:8080](http://127.0.0.1:8080/). Use HTTP so that the browser can load its modules, workers and geometry bundles. No build or API key is needed. The normal renderer is Three.js with WebGL 2. The viewer also includes a small WebAssembly software renderer. Browsers without either renderer can show the same nine scenes as a slideshow and open the six still views individually.
 
 See the [construction and testing notes](ThamesValleyPark/Construction/README.md) for rebuilding the model, preparing web assets and verifying the gate motion.
 

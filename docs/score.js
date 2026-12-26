@@ -1,11 +1,12 @@
 import { DURATION,wrap } from './motion.js';
 
 // A single clock for the camera cut and the exact 45-second music loop.
-// Audio is unlocked by Play, never by loading the page or by opening a view.
+// The automatic tour uses the visual clock until the visitor enables sound.
 export class Score {
     constructor(changed) {
         this.changed=changed;
-        this.muted=false;
+        this.userMuted=false;
+        this.awaitingGesture=false;
         this.playing=false;
         this.epoch=0;
         this.generation=0;
@@ -24,12 +25,14 @@ export class Score {
             return Math.max(0,this.context.currentTime-this.offset);
         return (performance.now()-this.epoch)/1000;
     }
-    start(){
+    get muted(){return this.awaitingGesture || this.userMuted;}
+    start(autoplay=false){
         if(this.playing)this.stop();
         this.playing=true;
+        this.awaitingGesture=autoplay;
         this.epoch=performance.now();
-        this.frozen=undefined;
-        this.connect();
+        this.frozen=document.hidden?0:undefined;
+        if(!this.muted && !document.hidden)this.connect();
     }
     async connect(){
         const id=++this.generation;
@@ -60,13 +63,14 @@ export class Score {
             this.changed();
         }catch{
             if(this.playing&&id===this.generation){
-                this.muted=true;
+                this.userMuted=true;
                 this.changed('Music unavailable. The tour will continue silently.');
             }
         }
     }
     toggle(){
-        this.muted=!this.muted;
+        this.userMuted=!this.muted;
+        this.awaitingGesture=false;
         if(this.gain)this.gain.gain.setTargetAtTime(this.muted?0:.802,this.context.currentTime,.023);
         else if(!this.muted && this.playing)this.connect();
         this.changed();
@@ -79,7 +83,7 @@ export class Score {
         }else if(!value && this.frozen!==undefined) {
             this.epoch=performance.now()-1000*this.frozen;
             this.frozen=undefined;
-            this.connect();
+            if(!this.muted)this.connect();
         }
     }
     disconnect(fade) {
