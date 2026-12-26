@@ -141,12 +141,6 @@ nav button:first-child img {object-position:31% center}
 nav span {position:absolute;bottom:10%;z-index:2;font-size:clamp(13px,1.02vw,17px);font-weight:600;text-shadow:0 1px 5px #0009;white-space:nowrap}
 nav button[aria-pressed=true] {box-shadow:0 0 0 2px #0f2547b0,0 0 0 4px #fff,0 4px 12px #0006}
 nav button[aria-pressed=true]:after {box-shadow:none}
-.credit {
-  position:absolute;bottom:max(4px,env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));
-  font:400 11px/1.38 var(--small);text-shadow:0 1px 4px #000,0 0 8px #000;
-}
-.credit a {text-decoration:none;color:#f4f8ff}
-.credit a:hover {text-decoration:underline}
 #reveal {position:absolute;top:var(--top);right:var(--right);z-index:6;opacity:.45}
 #filmLine {position:absolute;left:0;bottom:0;height:3px;width:100%;background:#fff1;pointer-events:none}
 #filmLine b {display:block;width:100%;height:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(to right,#71cbff,#cdf1ff)}
@@ -167,7 +161,6 @@ header,footer,.tools,.edges,#filmLine,#gatePanel,#fallback {transition:opacity .
 }
 .opening #title {pointer-events:none;opacity:1}
 .opening .identity {display:none}
-.opening .credit {bottom:max(2.8vh,env(safe-area-inset-bottom));right:max(5.7vw,var(--right))}
 /* Frame the sign between the title and the progress bar or start buttons. */
 #intro {
   position:absolute;top:max(17vh,calc(76px + env(safe-area-inset-top)));
@@ -208,6 +201,7 @@ dialog dl {display:grid;gap:7px 17px;grid-template-columns:max-content 1fr}
 dialog :is(dd,.fine) {color:#d0dfef}
 dialog a {color:#b9e3ff}
 .fine {font-size:13px}
+.map-source {margin-top:4px}
 #quick {margin-top:17px;gap:8px;flex-wrap:wrap}
 #quick .pill {height:39px;padding:0 13px;background:#fff1;font-size:14px}
 #dismiss {position:absolute;right:12px;top:12px}
@@ -250,7 +244,6 @@ dialog a {color:#b9e3ff}
   .bookmarks nav::-webkit-scrollbar {display:none}
   nav button {flex:none;width:99px;scroll-snap-align:center}
   #tip {display:none}
-  .credit,.opening .credit {font-size:10px;bottom:max(4px,env(safe-area-inset-bottom))}
   #fallback {top:auto;bottom:calc(var(--bottom) + 150px)}
   .opening .actions .glass {width:43px;height:43px}
   .opening #title img {width:38px;height:38px}
@@ -265,7 +258,6 @@ dialog a {color:#b9e3ff}
   .start-actions .pill {height:48px;font-size:15px;gap:9px;padding:0 17px}
   .start-actions svg {width:19px}
   #musicNote {font-size:13px}
-  .credit a {display:block;padding:0 2px}
 }
 @media(max-width:620px) {
   :root {--space:14px;--pill:39px}
@@ -273,7 +265,6 @@ dialog a {color:#b9e3ff}
   .opening .actions .glass {height:41px;width:41px}
   #intro {bottom:max(9.9vh,calc(33px + env(safe-area-inset-bottom)))}
   .opening .edges {background:linear-gradient(0deg,#031728ed 4%,#00152b66 34%,transparent 60%),linear-gradient(#04152969,transparent 28%)}
-  .opening .credit {bottom:max(14px,env(safe-area-inset-bottom));right:5vw}
   .identity {line-height:1.1}
   .identity strong {font-size:17px}
   .identity span {font-size:11.5px;letter-spacing:-.014em}

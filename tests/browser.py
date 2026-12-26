@@ -61,6 +61,12 @@ def main():
         click=lambda s:get(s).click()
         expect(get('#start')).to_be_visible(timeout=60000)
         expect(get('#explore')).to_contain_text('Explore in 3D')
+        expect(get('#viewer a[href*="openstreetmap.org"]')).to_have_count(0)
+        click('#about')
+        credit=get('#guide a[href="https://www.openstreetmap.org/copyright"]')
+        expect(credit).to_be_in_viewport()
+        expect(credit).to_have_text('OpenStreetMap contributors')
+        click('#dismiss')
         assert page.evaluate('music.length')==0
         assert page.evaluate("document.querySelectorAll('[id]').length === new Set(Array.from(document.querySelectorAll('[id]'),el=>el.id)).size")
         click('#explore')

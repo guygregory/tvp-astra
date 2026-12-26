@@ -317,6 +317,40 @@ function navigation(){
     });
     return new Navigation(canvas,project,{},()=>{},()=>{});
 }
+test('distant glazing stays in front of the walls throughout the skyline passes',()=>{
+    const nav=navigation(),camera=nav.camera;
+    const street=camera.near;
+    const points=[574580847,81141792].flatMap(id=>{
+        const [,,info,ring]=survey.find(([kind,way])=>kind==='house' && way===id);
+        return ring.flatMap(([x,y])=>[info.base,info.top].map(h=>new Vector3(...toWeb([x,y,h-42]))));
+    });
+    const view=new Vector3(),projection=new Vector3();
+    const depth=z=>Math.round((projection.set(0,0,-z).applyMatrix4(camera.projectionMatrix).z+1)*.5*0xffffff);
+    for(const [w,h] of [[844,322],[390,844]]){
+        nav.resize(w,h);
+        for(const [start,end,name] of project.film){
+            if(!aerialShot(name) && !['Headquarters','Across the arc','Roofscape'].includes(name))continue;
+            let plane;
+            for(let f=start*24;f<end*24;f++){
+                nav.update(0,f/24);
+                camera.updateMatrixWorld();
+                plane??=camera.near;
+                assert.equal(camera.near,plane);
+                for(const p of points){
+                    const d=-view.copy(p).applyMatrix4(camera.matrixWorldInverse).z;
+                    // The window bands in city.py are offset by 39 mm.
+                    // Allow for depth quantisation and shader rounding at 24 bits.
+                    assert.ok(depth(d)-depth(d-.039)>=6,`${name} at frame ${f+1}, ${d} m`);
+                }
+            }
+        }
+        nav.stop();
+        assert.equal(camera.near,street);
+        nav.update(0,0);
+        assert.equal(camera.near,street);
+    }
+    nav.controls.dispose();
+});
 test('the sign stays in frame throughout the rise and the aerial shots fit all five buildings',()=>{
     const nav=navigation();
     const sign=geometry.find(m=>m.name==='gateway');
