@@ -17,25 +17,39 @@ def sloped(d,m,x0,x1,y0,y1,z0,z1,th):
     d.loft(m,[[(x,y,z) for x,y,z in [(x,y0,z0-th),(x,y1,z1-th),(x,y1,z1),(x,y0,z0)]] for x in (x0,x1)])
 def drip(d,a,b,z,h=.05):
     d.box('Zinc',a,-.053,z-h,b,.142,z)
-def glasswall(d,trim,rng,x0,x1,y,z0,z1,cols,rows=1,mat=None,bar=.048,sill=True,night=None,opening=None):
+def glasswall(d,trim,rng,x0,x1,y,z0,z1,cols,rows=1,mat=None,bar=.048,sill=True,night=None,opening=None,crown=None):
     # Single skins over dark liners avoid coincident transparent surfaces.
     # An optional central opening runs from the sill to the door head, between mullions.
     half,head=opening or (0,z0)
+    levels=np.linspace(z0,z1,rows+1)
+    if crown:
+        # Keep the established lower transoms. Split the remaining height
+        # 1:2 between the last regular row and the uninterrupted top lights.
+        levels=levels[:-1]
+        levels[-1]=levels[-2]+(crown(0)-levels[-2])/3
     for a,b in segments(x0,x1,cols,.01):
-        for c,e in segments(z0,z1,rows,.008):
+        for lower,upper in zip(levels,levels[1:]):
+            c,e=lower+.004,upper-.004
             if opening and abs((a+b)/2)<half:
                 c=max(c,head)
                 if e<=c:continue
             d.front(mat or 'Vision %d'%rng.randrange(6),a,b,c,e,y)
+        if crown:
+            # The last pane in each bay terminates at the roof. Subdivision
+            # follows the curve without adding any extra vertical joints.
+            for x,X in segments(a,b,4):
+                d.face(mat,(x,y,levels[-1]),(X,y,levels[-1]),(X,y,crown(X)),(x,y,crown(x)))
         if night and rng.random()<night:
             trim.top('Office lamp',a+.12,y+.26,b-.12,y+.5,z1-.27)
     for j,x in enumerate(np.linspace(x0,x1,cols+1)):
         base=head if opening and abs(x)<half-.001 else z0
-        trim.block('Mullion',x,y+.021,(base+z1)/2,bar,.101,z1-base+.02)
-    for z in np.linspace(z0,z1,rows+1):
+        cap=crown(x) if crown else z1
+        trim.block('Mullion',x,y+.021,(base+cap)/2,bar,.101,cap-base+.02)
+    for z in levels:
         for a,b in ([(x0,-half),(half,x1)] if opening and z<head else [(x0,x1)]):
             trim.block('Mullion',(a+b)/2,y+.022,z,b-a,.10,bar)
     if sill:trim.box('Zinc',x0,y-.08,z0-.042,x1,y+.11,z0)
+    return levels[-1]
 def planted(d,rng,x,y,z,w=.65,h=.49):
     d.cyl('Graphite',x,y,z,z+h*.64,w*.32,9,w*.41)
     d.ellip('Hedge %d'%rng.randrange(9),x,y,z+h,w*.52,w*.48,h*.66,8,5)
@@ -101,6 +115,12 @@ class Office:
         self.g=[0,5.4,6.15,5.4,5.4,5.65][i]
         self.depth=[0,41.65,56.7,49.8,40.2,48.5][i]
         self.back=[0,4.05,0,0,1.40,5.90][i]
+        self.bays=7 if i==1 else 6
+        # Width, springing, rise and profile of the glazed entrance roofs.
+        self.lantern={1:(12.2,16.78,1.31,2),4:(12.6,16.61,1.32,1),5:(12.66,18.9,.41,2)}.get(i)
+    def roofline(self,x):
+        width,eave,rise,power=self.lantern
+        return eave+rise*(1-(2*abs(x)/width)**power)
     def part(self,title,detail=0,frame=None,bev=0):
         return self.p.part(title,frame or self.f,detail,None,bev)
     def shell(self):
@@ -345,6 +365,12 @@ class Office:
         ribs=self.part('Roof / Raised seams',1)
         plant=self.part('Roof / Louvred weather screens')
         kit=self.part('Roof / Plant and rainwater',1)
+        if self.lantern:
+            # The edge of the roofing felt must sit behind the curtain wall.
+            # A flush edge competes with the glass in the depth buffer.
+            g=self.g
+            recess=self.back+.62
+            p=p.difference(Polygon([(-g,0),(g,0),(g,recess),(-g,recess)]))
         zinc.polygon('Bitumen',p,h-.025,.22)
         def hip(x,y,w,d,pitch=.234,rise=2.34):
             # Half-hips use four planes meeting a central weathering strip.
@@ -386,18 +412,29 @@ class Office:
                     rx=R*.91*cos(ang);ry=R*.91*sin(ang)
                     kit.beam('Zinc',(X-rx,Y-ry,H+.128),(X+rx,Y+ry,H+.128),.013,4)
         def barrel(c,a,b,w,eave,rise,pitched=False):
-            v=12 if not pitched else 8
-            def H(x):return eave+rise*(1-(abs(x-c)*2/w)**(1 if pitched else 2))
-            for x,X in segments(c-w/2,c+w/2,v):
-                zinc.face('Atrium',(x,a,H(x)),(X,a,H(X)),(X,b,H(X)),(x,b,H(x)))
-                ribs.bar('Zinc',(x,a,H(x)+.035),(x,b,H(x)+.035),.075,.11)
-                for y in [a,b]:
-                    zinc.face('Atrium',(x,y,h-.5),(X,y,h-.5),(X,y,H(X)),(x,y,H(x)),flip=y==b)
-                    zinc.bar('Fascia',(x,y,H(x)+.04),(X,y,H(X)+.04),.2,.184)
-                    ribs.bar('Steel',(x,y,h-.5),(x,y,H(x)),.062)
-                for y in spread(a,b,1.6,False):
-                    ribs.bar('Mullion',(x,y,H(x)+.027),(X,y,H(X)+.027),.083,.075)
-                    ribs.beam('Zinc',(x,y,H(x)-.22),(X,y,H(X)-.22),.063,6)
+            # The front glass and mullions of 1, 4 and 5 belong to the
+            # curtain wall below. Keep the overhanging roof separate and
+            # put its longitudinal seams on the same bay centres.
+            if self.lantern:
+                H=self.roofline
+                divisions=[c-w/2,*np.linspace(-self.g,self.g,self.bays+1),c+w/2]
+            else:
+                def H(x):return eave+rise*(1-(abs(x-c)*2/w)**2)
+                divisions=np.linspace(c-w/2,c+w/2,13)
+            for left,right in zip(divisions,divisions[1:]):
+                ribs.bar('Zinc',(left,a,H(left)+.035),(left,b,H(left)+.035),.075,.11)
+                inner=self.lantern and -self.g<=left and right<=self.g
+                for y in ((b,) if self.lantern else (a,b)):
+                    ribs.bar('Steel',(left,y,h-.5),(left,y,H(left)),.062)
+                for x,X in segments(left,right,4 if inner and not pitched else 1):
+                    zinc.face('Atrium',(x,a,H(x)),(X,a,H(X)),(X,b,H(X)),(x,b,H(x)))
+                    for y in (a,b):
+                        if y==b or not inner:
+                            zinc.face('Atrium',(x,y,h-.5),(X,y,h-.5),(X,y,H(X)),(x,y,H(x)),flip=y==b)
+                        zinc.bar('Fascia',(x,y,H(x)+.04),(X,y,H(X)+.04),.2,.184)
+                    for y in spread(a,b,1.6,False):
+                        ribs.bar('Mullion',(x,y,H(x)+.027),(X,y,H(X)+.027),.083,.075)
+                        ribs.beam('Zinc',(x,y,H(x)-.22),(X,y,H(X)-.22),.063,6)
             for x in (c-w/2,c+w/2):
                 zinc.box('Spandrel',x-.07,a,h-.29,x+.07,b,eave)
                 zinc.bar('Fascia',(x,a,H(x)),(x,b,H(x)),.152,.14)
@@ -407,7 +444,7 @@ class Office:
             hip(4.71,-.83,20.72,28.4)
             boxplant(-18.16,22.6,34.23,11.75,20.)
             boxplant(-18.18,14.75,10.48,8.12,19.88)
-            barrel(0,3.99,23,12.2,16.78,1.31)
+            barrel(0,3.99,23,*self.lantern[:3])
             for y in [9.15,12.48,15.8,19.1]:
                 ac(7.1,y,2.4,1.6,18.82);ac(11.6,y,3.03,1.6,18.7)
             for x in [7,10.4,14.05]:
@@ -435,7 +472,7 @@ class Office:
             hip(-25.43,-.83,20.84,41.86,.255)
             hip(4.59,-.83,20.84,41.86,.255)
             hip(-9.95,18.77,19.90,22.26)
-            barrel(0,1.38,23.15,12.6,16.61,1.32,True)
+            barrel(0,1.38,23.15,*self.lantern[:3],pitched=True)
             boxplant(-10.96,19.46,21.92,12.32,19.58)
             for x in [-15.61,12.11]:
                 for j in range(3):ac(x,16.9+j*3.62,3.02,1.85,18.62)
@@ -443,7 +480,7 @@ class Office:
             hip(-25.07,-.83,20.32,50.16,.328,3.14)
             hip(4.75,-.83,20.32,50.16,.328,3.14)
             hip(-15.,29.32,30.,19.98,.326,3.14)
-            barrel(0,4.04,39.71,12.66,18.9,.41)
+            barrel(0,4.04,39.71,*self.lantern[:3])
             for x in [-9.72,8.67]:
                 kit.box('Slate',x,6.,16.,x+1.09,37.,18.82)
                 for y in np.arange(7.,37.,1.3):kit.box('Zinc',x,y,18.82,x+1.11,y+.12,18.89)
@@ -535,9 +572,10 @@ class Office:
         if i!=2:
             mat='Atrium'
             height={1:16.83,3:15.17,4:16.82,5:18.89}[i]
-            N=7 if i==1 else 6
+            N=self.bays
             opening=(3*g/N,2.865) if i==1 else None
-            glasswall(shell,detail,rng,-g,g,back,.04,height,N,8 if i==1 else 9,mat,.058,False,opening=opening)
+            head=glasswall(shell,detail,rng,-g,g,back,.04,height,N,8 if i==1 else 9,
+                           mat,.058,False,opening=opening,crown=self.roofline if self.lantern else None)
             if i in (1,4,5):
                 # Visible trusses and dark inner framing give the atrium depth.
                 for x in (-g+.32,g-.32):
@@ -548,10 +586,12 @@ class Office:
                     detail.bar('Soffit',(-g,back+.73,z),(g,back+.73,z),.41,.26)
                     for x in (-3.4,3.4):
                         detail.bar('Office lamp',(x-.66,back+.51,z-.14),(x+.66,back+.51,z-.14),.13,.052)
-                for y in [back+.21,back+.88]:
-                    detail.bar('Zinc',(-g,y,height-.9),(g,y,height-.9),.12,.16)
-                    for x in np.linspace(-g,g,13):
-                        detail.beam('Steel',(x,y,height-.89),(x*.89,y+.1,height+.12),.035)
+                # Keep the ties behind the last transom so the roof glazing
+                # reads as a single tall pane from inside and outside.
+                for y in (back+.21,back+.88):
+                    detail.bar('Zinc',(-g,y,head),(g,y,head),.12,.058)
+                for x in np.linspace(-g,g,N+1):
+                    detail.beam('Steel',(x,back+.06,head),(x,back+.91,head),.035)
             if i==1:
                 for x in (-5.37,5.37):
                     detail.box('Mullion',x-.08,back-.13,0,x+.08,back+.14,height)

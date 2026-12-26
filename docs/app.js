@@ -15,6 +15,8 @@ const views=Array.from(document.querySelectorAll('[data-view]'));
 const lights=Array.from(document.querySelectorAll('[data-light]'));
 const gateAngles=['Rear car park','From the approach','From the woodland'];
 const canvas=$('world'),poster=$('poster'),guide=$('guide');
+const frontPoster=poster.getAttribute('src');
+const frontSources=Array.from(poster.parentElement.querySelectorAll('source'),s=>[s,s.media]);
 const rail=document.querySelector('.bookmarks nav');
 const meter=document.querySelector('progress');
 const filmLine=document.querySelector('#filmLine b');
@@ -143,7 +145,12 @@ function still(index,slide=null){
     if(currentPoster===index && currentSlide===slide)return;
     currentPoster=index;
     currentSlide=slide;
-    poster.src=slide===null?'./assets/view'+(index+1)+'.webp':'./assets/film/'+(slide+1)+'.webp';
+    // A matching <source> would otherwise override the other stills
+    // and the first slide on phones and ultrawide displays.
+    const front=slide===null && index===1;
+    for(const [source,media] of frontSources)source.media=front?media:'not all';
+    if(slide!==null)poster.src='./assets/film/'+(slide+1)+'.webp?v=6';
+    else poster.src=front?frontPoster:'./assets/view'+(index+1)+'.webp?v=6';
     poster.alt=slides[slide]?.[1]||plan?.views[index]?.[1]||views[index]?.textContent.trim()||'The campus at Thames Valley Park';
 }
 function splash(open) {
@@ -153,6 +160,7 @@ function splash(open) {
     $('title').disabled=open;
     if(api)api.nav.controls.enabled=usable() && !open;
     if(open){
+        style('headquarters',false);
         still(1);
         show('toast',false);
         hide(false);
@@ -194,7 +202,7 @@ function change(next){
     api?.nav.stop();
     if(touring())score.stop();
     mode=next;
-    if(mode!=='explore')indicate(null);
+    if(mode!=='explore'){style('headquarters',false);indicate(null);}
     if(opening)splash(false);
     if(touring())score.start();
     if(touring() || before==='film' || next==='gate' || before==='gate')applyLight();
@@ -211,6 +219,7 @@ function go(index,immediate=false){
     if(!ready && !flat)return;
     const jump=opening||immediate||api?.tier===0;
     change('explore');
+    style('headquarters',index===1);
     if(flat) {
         index=index??0;
         still(index);
@@ -329,7 +338,7 @@ function saveBlob(blob){
     setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function shot(){
-    if(flat)download(poster.src,currentSlide===null?`View-${currentPoster+1}.webp`:`Scene-${currentSlide+1}.webp`);
+    if(flat)download(poster.currentSrc||poster.src,currentSlide===null?`View-${currentPoster+1}.webp`:`Scene-${currentSlide+1}.webp`);
     else{requestShot=true;ask();}
 }
 function fallback(error){
@@ -342,6 +351,7 @@ function fallback(error){
     if(!opening && !touring()){
         change('explore');
         const i=selected??0;
+        style('headquarters',i===1);
         still(i);
         indicate(i);
     }

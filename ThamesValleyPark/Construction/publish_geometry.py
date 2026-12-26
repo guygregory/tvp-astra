@@ -27,12 +27,22 @@ def seamless_ao(p,m,values):
     # the same narrow mullion. Average per panel, not across a real joint.
     if values is None:return None
     v=values.copy()
-    same=(m[:-1]==m[1:])&(p[:-1,0]==p[1:,0]).all(1)&(p[:-1,2]==p[1:,1]).all(1)
+    pairs=(m[:-1]==m[1:])&(p[:-1,0]==p[1:,0]).all(1)&(p[:-1,2]==p[1:,1]).all(1)
     # A triangle fan can share those indices too. Select parallelograms.
-    same&=np.all(np.abs((p[:-1,0]+p[:-1,2])-(p[:-1,1]+p[1:,2]))<.0003,axis=1)
+    same=pairs & np.all(np.abs((p[:-1,0]+p[:-1,2])-(p[:-1,1]+p[1:,2]))<.0003,axis=1)
     mask=np.flatnonzero(same)
     base=np.rint((v[mask].astype(float)+v[mask+1]).mean(axis=1)/2.)
     v[mask]=v[mask+1]=base[:,None]
+    # A pane under a sloping roof consists of adjacent trapezoids. Use the
+    # gaps in the bottom edge to separate panes, keeping one exposure per
+    # sheet of glass without showing diagonal shadows at the triangle edges.
+    tops=np.flatnonzero(pairs & ~same & (m[:-1]==K.index('Atrium')))
+    tops=tops[p[tops,2,2]>p[tops,0,2]]
+    joints=(np.diff(tops)!=2) | np.any(p[tops[:-1],1]!=p[tops[1:],0],axis=1)
+    for pane in np.split(tops,np.flatnonzero(joints)+1):
+        if len(pane)>1:
+            faces=np.r_[pane,pane+1]
+            v[faces]=np.rint(values[faces].mean())
     # Open up the reflection side of glass, particularly the shadowed
     # double-height atria. The angular streaks are drawn in the viewer.
     glazing=[i for i,k in enumerate(K) if finishes[k]['kind'] in ('glass','clear','spandrel')]

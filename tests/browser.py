@@ -66,6 +66,14 @@ def main():
         page.goto(target)
         get=page.locator
         click=lambda s:get(s).click()
+        def check_poster(path,size=None):
+            page.wait_for_function('''name=>{
+                const image=document.querySelector('#poster');
+                return image.complete && image.naturalWidth>0 && new URL(image.currentSrc).pathname.endsWith('/assets/'+name);
+            }''',arg=path)
+            if size:
+                actual=get('#poster').evaluate('(img)=>[img.naturalWidth,img.naturalHeight]')
+                assert actual==list(size),(path,actual,size)
         expect(get('#start')).to_be_visible(timeout=60000)
         expect(get('#explore')).to_contain_text('Explore in 3D')
         expect(get('#viewer a[href*="openstreetmap.org"]')).to_have_count(0)
@@ -160,7 +168,19 @@ def main():
         page.emulate_media(reduced_motion='no-preference')
         page.goto(target)
         expect(get('#begin')).to_be_visible(timeout=60000)
-        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
+        check_poster('view2.webp',(3840,2560))
+        for width,height,file,size in [
+            (390,844,'view2-tall.webp',(1920,4032)),
+            (1024,768,'view2-tall.webp',(1920,4032)),
+            (1280,360,'view2-wide.webp',(4224,1536)),
+            (844,390,'view2.webp',(3840,2560))
+        ]:
+            page.set_viewport_size(dict(width=width,height=height))
+            check_poster(file,size)
+            for selector in ['#intro-title','#begin','#explore','#musicNote']:
+                box=get(selector).bounding_box()
+                assert box and box['x']>=0 and box['x']+box['width']<=width+1
+                assert box['y']>=0 and box['y']+box['height']<=height+1
         expect(get('#musicNote')).to_be_visible()
         expect(get('#cinematic')).to_have_attribute('aria-pressed','false')
         assert page.evaluate('music.length===0 && unlocks.length===0')
@@ -175,12 +195,13 @@ def main():
         expect(get('#cinematic')).to_have_attribute('aria-pressed','false')
         click('#title')
         expect(get('#begin')).to_be_visible()
-        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
+        check_poster('view2.webp',(3840,2560))
         page.goto(target+'#building-5')
         expect(get('[data-view="5"]')).to_have_attribute('aria-pressed','true',timeout=60000)
         expect(get('#cinematic')).to_have_attribute('aria-pressed','false')
         print('Building 1 welcome, user-initiated music and direct entry passed',flush=True)
         # Simulate a device with neither WebGL nor a gzip stream decoder.
+        page.set_viewport_size(dict(width=390,height=844))
         page.add_init_script("Object.defineProperty(window,'DecompressionStream',{value:undefined})")
         page.emulate_media(reduced_motion='reduce')
         page.goto(target)
@@ -188,21 +209,29 @@ def main():
         click('#explore')
         expect(get('#fallback')).to_be_visible()
         page.keyboard.press('6')
-        expect(get('#poster')).to_have_attribute('src','./assets/view6.webp')
+        check_poster('view6.webp')
+        page.keyboard.press('2')
+        check_poster('view2-tall.webp',(1920,4032))
+        page.set_viewport_size(dict(width=1024,height=768))
+        expect(get('#poster')).to_have_css('object-fit','cover')
+        page.keyboard.press('5')
+        check_poster('view5.webp')
+        expect(get('#poster')).to_have_css('object-fit','contain')
+        page.set_viewport_size(dict(width=390,height=844))
         page.emulate_media(reduced_motion='no-preference')
         page.goto(target)
         expect(get('#begin')).to_have_text('Play slideshow',timeout=30000)
-        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
+        check_poster('view2-tall.webp',(1920,4032))
         assert page.evaluate('music.length===0 && unlocks.length===0')
         click('#begin')
         expect(get('#cinematic')).to_have_attribute('aria-pressed','true')
-        expect(get('#poster')).to_have_attribute('src','./assets/film/1.webp')
+        check_poster('film/1.webp')
         page.wait_for_function('music.length===1 && music[0].context.state==="running"')
         assert page.evaluate('unlocks[0] && starts[0]===0')
-        expect(get('#poster')).to_have_attribute('src','./assets/film/2.webp',timeout=10000)
+        check_poster('film/2.webp')
         page.keyboard.press('Escape')
         click('#title')
-        expect(get('#poster')).to_have_attribute('src','./assets/view2.webp')
+        check_poster('view2-tall.webp',(1920,4032))
         assert not errors,errors
         print('Narrow layouts, hash links and fallback passed',flush=True)
         browser.close()

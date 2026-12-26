@@ -18,6 +18,7 @@ p.add_argument('--winter',action='store_true')
 p.add_argument('--width',type=int,default=1920)
 p.add_argument('--samples',type=int,default=32)
 p.add_argument('--frames',nargs='+',type=int)
+p.add_argument('--title',choices=('landscape','portrait','wide'),help='Render the Building 1 title from bookmark 2')
 p.add_argument('--dest',type=Path,default=HERE.parent/'Renders')
 p.add_argument('--gate',type=int,choices=(1,2,3))
 p.add_argument('--study',type=int)
@@ -25,6 +26,10 @@ p.add_argument('--motion',action='store_true')
 p.add_argument('--quick',action='store_true')
 p.add_argument('--skip',action='store_true')
 args=p.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
+if args.title:
+    if args.frames or args.study or args.gate or args.motion or args.quick:
+        p.error('--title is a dedicated still render')
+    args.frames=[-2]
 bpy.ops.wm.open_mainfile(filepath=str(args.file.resolve()),load_ui=False)
 scene=bpy.context.scene
 if args.winter:scene['Summer foliage']=0.
@@ -64,20 +69,38 @@ for car,start in zip(cars,reversed(opening)):
 scene.frame_set(1)
 bookmarks=sorted([ob for ob in scene.objects if 'Bookmark' in ob],key=lambda o:o['Bookmark'])
 assert len(bookmarks)==6
+for ob,(_,_,(eye,aim,lens)) in zip(bookmarks,PRESETS):
+    assert (ob.location-Vector(eye)).length<.001,ob.name
+    assert (Vector(ob['Target'])-Vector(aim)).length<.001,ob.name
+    assert abs(ob.data.lens-lens)<.001,ob.name
+    direction=ob.rotation_euler.to_matrix()@Vector((0.,0.,-1.))
+    assert direction.dot((Vector(aim)-ob.location).normalized())>.99999,ob.name
 # The 6.03 m gateway face is a single, uninterrupted quad on each side.
 casing=next(o for o in scene.objects if o.get('section')=='SG-1 / Black casing')
 skin=[f for f in casing.data.polygons if casing.data.materials[f.material_index].name=='Monument panel']
 assert len(skin)==6 and len([f for f in skin if f.area>9.9])==2
 assert all(len(f.vertices)==4 for f in skin)
-# Check the clear span and both pairs of rail ends in Building 1 coordinates.
-origin=Vector(at(1,(0,0,0)))
-along=(Vector(at(1,(1,0,0)))-origin).normalized()
-inward=(Vector(at(1,(0,1,0)))-origin).normalized()
-def headquarters(section):
-    mesh=next(o for o in scene.objects if o.get('pack')=='office1' and o.get('section')==section)
+def entrance_points(section,i=1):
+    origin=Vector(at(i,(0,0,0)))
+    along=(Vector(at(i,(10,0,0)))-origin).normalized()
+    inward=(Vector(at(i,(0,10,0)))-origin).normalized()
+    mesh=next(o for o in scene.objects if o.get('pack')=='office'+str(i) and o.get('section')==section)
     points=[mesh.matrix_world@v.co-origin for v in mesh.data.vertices]
     return np.array([(v.dot(along),v.dot(inward),v.z) for v in points])
-xyz=headquarters('Entrance / Raised lettering')
+# The double-height top panes reach each roof without an intermediate rail.
+for i,depth,eave,apex in [(1,4.05,16.78,18.09),(4,1.40,16.61,17.93),(5,5.90,18.90,19.31)]:
+    x,y,z=entrance_points('Atrium / Glazed screen',i).T
+    panes=z[np.isclose(y,depth,atol=.001)]
+    assert abs(panes.max()-apex)<.002
+    x,y,z=entrance_points('Atrium / Mullions and suspension rods',i).T
+    # Find the two highest horizontal bars on the face of the curtain wall.
+    edges=np.unique(z[np.isclose(y,depth-.028,rtol=0,atol=.0005)].round(4))
+    below,sill=edges[-4:].reshape(2,2).mean(axis=1)
+    assert abs(apex-sill-2*(sill-below))<.002
+    assert np.any(np.isclose(panes,sill,atol=.001))
+    assert not np.any((panes>sill+.001)&(panes<eave))
+# Check the clear span and both pairs of rail ends in Building 1 coordinates.
+xyz=entrance_points('Entrance / Raised lettering')
 assert xyz[np.abs(xyz[:,0])<5.28,1].max()<3.11  # glass is at 4.05 m
 for side in (-1,1):
     ends=xyz[np.isclose(xyz[:,0],side*5.304,atol=.001)]
@@ -88,9 +111,9 @@ for side in (-1,1):
 # revolving door sits within the recess with its front tangent at y=4.05 m.
 for section in ('Atrium / Glazed screen','Atrium / Mullions and suspension rods',
                 'Entrance / Doors and lobbies','Entrance / Pulls, decals and threshold'):
-    x,y,z=headquarters(section).T
+    x,y,z=entrance_points(section).T
     assert not np.any((np.abs(x)<2.84)&(y<4.01)&(z>.15)&(z<3.55)),section
-x,y,z=headquarters('Entrance / Doors and lobbies').T
+x,y,z=entrance_points('Entrance / Doors and lobbies').T
 rim=np.isclose(z,2.55,atol=.001)&np.isclose(np.hypot(x,y-5.77),1.72,atol=.001)
 assert rim.sum()>=28 and abs(y[rim].min()-4.05)<.001
 # A pair of matte panelled returns flanks each recessed entrance. Count the
@@ -143,6 +166,28 @@ if args.frames:
     scene.render.threads_mode='FIXED'
     scene.render.threads=4
     scene.cycles.samples=args.samples
+    if args.title:
+        # Keep the forecourt station and sight line fixed. Extend the
+        # sensor vertically for tall screens to expose more sky and lawn.
+        # The 48 mm gate gives extra room at the sides on a 32:9 display.
+        ratio={'portrait':10/21,'landscape':3/2,'wide':11/4}[args.title]
+        scene.render.resolution_y=round(args.width/ratio)
+        camera=bookmarks[1].data
+        camera.sensor_fit='HORIZONTAL'
+        camera.sensor_width=48 if args.title=='wide' else 36
+        camera.shift_y=-.18 if args.title=='portrait' else 0.
+        scene.render.use_sequencer=False
+        scene.render.use_motion_blur=False
+        scene.cycles.use_adaptive_sampling=False
+        scene.cycles.use_auto_tile=False
+        scene.cycles.max_bounces=4
+        scene.cycles.diffuse_bounces=1
+        scene.cycles.glossy_bounces=2
+        scene.cycles.transparent_max_bounces=38
+        scene.cycles.use_denoising=True
+        scene.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL'
+        scene.cycles.denoising_quality='HIGH'
+        scene.cycles.denoising_prefilter='ACCURATE'
     if args.motion:
         scene.render.use_motion_blur=True
         scene.render.motion_blur_shutter=.42
@@ -173,6 +218,8 @@ if args.frames:
         opening=first.camera
     for f in args.frames:
         file=args.dest/('view%d.png'%(-f) if f<0 else 'take%04d.png'%f)
+        if args.title=='portrait':file=args.dest/'view2-tall.png'
+        if args.title=='wide':file=args.dest/'view2-wide.png'
         if args.skip and file.is_file() and file.stat().st_size>512:
             with file.open('rb') as image:
                 header=image.read(24)

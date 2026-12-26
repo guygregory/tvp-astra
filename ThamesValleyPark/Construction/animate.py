@@ -41,6 +41,7 @@ def make_film(scene,cam):
         ob=cam('View %d · %s'%(k+1,name),*view)
         ob['Caption']=desc
         ob['Bookmark']=k
+        if k==1:ob.data.sensor_fit='HORIZONTAL'
         ob.data.display_size=1.1
     cam('Campus overview',*views.OVERVIEW)
     for k,cut in enumerate(views.CUTS):

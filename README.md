@@ -10,7 +10,7 @@ An independent exterior study of the five buildings around the lake at Thames Va
 
 Watch the [45-second preview and see the nine shots](ThamesValleyPark/Cinematic/README.md) or open the [live 3D tour](https://tvpastra.guygregory.com/).
 
-The welcome screen shows Building 1. Choose **Play cinematic** to start the 45-second tour with *Thames Reach*, an original instrumental made with ElevenLabs. The camera rises beside the freestanding Microsoft sign at the roundabout, then cuts to all five buildings around the lake. The camera and music share a clock. Select the speaker or press **M** to mute or restore the music.
+The welcome screen and the [Building 1 preset](https://tvpastra.guygregory.com/#building-1) share a straight-on view of the main entrance. Portrait screens show more sky and foreground so both wings stay visible. Choose **Play cinematic** to start the 45-second tour with *Thames Reach*, an original instrumental made with ElevenLabs. The camera rises beside the freestanding Microsoft sign at the roundabout, then cuts to all five buildings around the lake. The camera and music share a clock. Select the speaker or press **M** to mute or restore the music.
 
 Click or touch the scene to take control, or press Escape. Links to specific views open directly. Select the campus title to return to the welcome screen.
 

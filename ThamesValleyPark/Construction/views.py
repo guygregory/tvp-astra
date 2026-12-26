@@ -28,7 +28,9 @@ TEST={
 }
 TEST.update({
  101:((-176,174,158),(4,19,3),23),
- 102:local(1,(35,-58,21),(0,7.6,7.5),30),
+ # The title and the interactive headquarters view share the forecourt
+ # centreline. A 36 mm horizontal gate reproduces the 3:2 reference.
+ 102:local(1,(0,-57.37,6.47),(0,0,7.4),29.67),
  103:local(1,(8.5,-28,2.31),(.48,1,7.67),21),
  104:local(2,(-19,-55,13),(0,7,7),30),
  105:local(3,(16,-49,23),(0,7,7),28),

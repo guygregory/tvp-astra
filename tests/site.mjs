@@ -170,6 +170,73 @@ test('both inner walls of each recessed entrance are mostly matte silver with in
     }
     for(const id of [2,3])assert.ok(!geometry.find(m=>m.name==='office'+id).palette.includes(silver));
 });
+test('the atriums on 1, 4 and 5 have continuous mullions and double-height top panes',()=>{
+    // Measure the actual exported faces in entrance-local metres. The roof
+    // slopes away from the centre so the 2:1 proportion is set at its apex.
+    const entrances=[
+        [1,-64.1,-56.85,-.03,186.36,5.4,4.05,7,12.2,16.78,1.31,2],
+        [4,95.15,66.25,1.15,257.64,5.4,1.4,6,12.6,16.61,1.32,1],
+        [5,95.6,128.15,.28,280.83,5.65,5.9,6,12.66,18.9,.41,2]
+    ];
+    for(const [id,e,n,base,angle,half,back,bays,width,eave,rise,power] of entrances){
+        const mesh=geometry.find(m=>m.name==='office'+id);
+        const {coords:[xs,ys,zs],index}=meshData(mesh);
+        const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180);
+        const point=k=>{
+            const x=xs[k]/mesh.unit-e,y=ys[k]/mesh.unit-n;
+            return [c*x+s*y,c*y-s*x-back,zs[k]/mesh.unit-base];
+        };
+        const roof=x=>eave+rise*(1-(2*Math.abs(x)/width)**power);
+        const posts=[],rails=[],glass=[];
+        const shades=Array.from({length:bays},()=>new Set());
+        for(let i=0;i<mesh.faces;i++){
+            const material=project.materials[mesh.palette[i]][0];
+            if(material!=='Mullion' && material!=='Atrium' && material!=='Bitumen')continue;
+            const tri=index.slice(i*3,i*3+3).map(point);
+            const x=tri.map(p=>p[0]),z=tri.map(p=>p[2]);
+            const a=Math.min(...x),b=Math.max(...x),low=Math.min(...z),high=Math.max(...z);
+            const at=y=>tri.every(p=>Math.abs(p[1]-y)<.00075);
+            if(material==='Bitumen'){
+                // The roof deck used to intersect the glass, producing a
+                // broken black stripe across this row on mobile displays.
+                assert.ok(!at(0) || b<=-half+.001 || a>=half-.001);
+            }else if(material==='Atrium'){
+                if(!at(0))continue;
+                glass.push(tri);
+                if(high>eave){
+                    const bay=Math.floor(((a+b)/2+half)*bays/(2*half));
+                    for(let j=0;j<3;j++)shades[bay].add(mesh.raw[mesh.begin+mesh.ao+3*i+j]);
+                }
+            }else if(at(-.0295) && high-low>10){
+                assert.ok(i<mesh.coarse,'Keep each full-height post at mobile detail');
+                closeto(b-a,.058,.001);
+                posts.push([(a+b)/2,high]);
+            }else if(at(-.028) && Math.abs(b-a-2*half)<.001){
+                assert.ok(i<mesh.coarse,'Keep the transoms at mobile detail');
+                closeto(high-low,.058,.001);
+                rails.push((low+high)/2);
+            }
+        }
+        // Two triangles form each bar's uninterrupted front face.
+        assert.equal(posts.length,2*(bays+1));
+        posts.sort(([a],[b])=>a-b).forEach(([x,top],j)=>{
+            closeto(x,-half+2*half*Math.floor(j/2)/bays,.001);
+            closeto(top,roof(x)+.01,.001);
+        });
+        rails.sort((a,b)=>b-a);
+        const [sill,,below]=rails;
+        closeto(roof(0)-sill,2*(sill-below),.002);
+        const panes=glass.filter(tri=>tri.some(p=>p[2]>sill+.001));
+        assert.ok(panes.length>=2*bays);
+        for(const pane of shades)assert.equal(pane.size,1,'One exposure per pane');
+        for(const tri of panes){
+            closeto(Math.min(...tri.map(p=>p[2])),sill,.001);
+            for(const [x,,z] of tri){
+                if(z>sill+.001)closeto(z,roof(x),.001);
+            }
+        }
+    }
+});
 test('the fountain rises, falls and loops on the same clock in both renderers',()=>{
     const jet=project.materials.findIndex(m=>m[0]==='Jet');
     assert.ok(jet>=0);
@@ -423,6 +490,66 @@ function navigation(){
     });
     return new Navigation(canvas,project,{},()=>{},()=>{});
 }
+test('Building 1 looks straight down the entrance path and fits from phone to desktop',()=>{
+    const nav=navigation(),camera=nav.camera;
+    const angle=186.36*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    const projectPoint=(x,y,z)=>new Vector3(...toWeb([
+        -64.1+c*x-s*y,-56.85+s*x+c*y,z-.03
+    ])).project(camera);
+    const view=project.views[1][2];
+    for(const [w,h] of [[1920,1280],[1920,1080],[320,568],[393,852],[390,672],[844,323],[820,1120],[3440,1440]]){
+        nav.resize(w,h);
+        nav.go(view,true);
+        nav.stop();
+        camera.updateMatrixWorld();
+        const sign=projectPoint(0,2.833,13.253),steps=projectPoint(0,-6.027,-.982);
+        const crown=projectPoint(0,3.89,18.224);
+        const left=projectPoint(-25.40,-.83,15.41),right=projectPoint(25.43,-.83,15.41);
+        for(const p of [sign,steps,crown])closeto(p.x,0);
+        closeto(left.y,right.y);
+        assert.ok(left.x>-.94 && right.x<.94 && right.x>.53);
+        assert.ok(crown.y<.63 && steps.y>-.57);
+        assert.ok(crown.y>sign.y && sign.y>steps.y);
+        if(w===1920 && h===1280){
+            // Landmarks in the supplied 3:2 view, in screen pixels.
+            closeto((left.x+1)*w/2,249,3);
+            closeto((1-crown.y)*h/2,363,2);
+            closeto((1-sign.y)*h/2,488,2);
+            closeto((1-steps.y)*h/2,895,2);
+        }
+        const preset=camera.projectionMatrix.clone();
+        nav.update(0,0);
+        assert.ok(nav.position.x < -200);
+        nav.go(view,true);
+        assert.ok(camera.projectionMatrix.equals(preset));
+    }
+    nav.controls.dispose();
+});
+test('the flight to the headquarters eases into the same projection as direct entry',()=>{
+    const nav=navigation(),original=globalThis.matchMedia;
+    try{
+        globalThis.matchMedia=()=>({matches:false});
+        nav.resize(390,844);
+        const front=project.views[1][2],other=project.views[4][2];
+        for(const view of [front,other]){
+            nav.go(view);
+            const f=nav.flight;
+            f.start-=f.duration+1;
+            nav.update(.016,null);
+            assert.equal(nav.flight,null);
+            const last=nav.camera.projectionMatrix.clone();
+            const eye=nav.position.clone(),aim=nav.aim.clone();
+            nav.go(view,true);
+            last.elements.forEach((v,i)=>closeto(v,nav.camera.projectionMatrix.elements[i],1e-6));
+            closeto(eye.distanceTo(nav.position),0);
+            closeto(aim.distanceTo(nav.aim),0);
+        }
+    }finally{
+        if(original===undefined)delete globalThis.matchMedia;
+        else globalThis.matchMedia=original;
+        nav.controls.dispose();
+    }
+});
 test('distant glazing stays in front of the walls throughout the skyline passes',()=>{
     const nav=navigation(),camera=nav.camera;
     const street=camera.near;

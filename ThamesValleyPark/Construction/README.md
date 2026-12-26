@@ -65,6 +65,8 @@ The glass canopy projects over an open landing. The front edge of the revolving 
 
 Buildings 1, 4 and 5 have recessed entrances. The two inner walls use matte silver panels between the floors and between inset window bays. Their panel widths follow the reference photograph and vary with the depth of the recess. Building 2 retains its curved drum and Building 3 has a flush entrance.
 
+At each of the three recessed entrances, the vertical frames run continuously through the upper glazing to the roof. The top panes are twice the height of the row below at the centre and taper towards the sides. Building 4 has a pitched roof over the entrance. Buildings 1 and 5 have curved roofs.
+
 The gate routes are sampled at 20 Hz. Each car brakes to a stop, waits 0.81 seconds and stays stationary for the 1.71-second lift. It moves off after a further 0.22 seconds. Closing begins 0.51 seconds after the rear of the car clears by at least 1.06 m. The descent lasts 2.05 seconds. The 126-second daytime circuit has its own timing. In the 90-second cinematic circuit the identical cars are 45 seconds apart, so the cut loops smoothly. The short gate study in the viewer repeats both passages for inspection.
 
 Each moving saloon has four separate wheels. The rear axle follows the body heading and each front wheel turns along its own path. The distance each hub travels determines its rotation, using a nominal tyre radius of 327 mm. The effective radius varies by less than 0.7 mm to close a complete lap. Blender uses continuous angles for motion blur. The viewer stores the same angles modulo one turn so pausing, skipping and changing frame rate keep the wheels in sync.
@@ -87,11 +89,16 @@ For new bookmark images only, run
 
 ```sh
 blender -b --factory-startup -P render.py -- --dest ../Renders/Bookmarks --width 1752 --samples 18 --frames -1
-blender -b --factory-startup -P render.py -- --dest ../Renders/Bookmarks --width 2080 --samples 24 --frames -2 -3 -4 -5 -6 -7
+blender -b --factory-startup -P render.py -- --dest ../Renders/Bookmarks --width 3840 --samples 16 --title landscape
+blender -b --factory-startup -P render.py -- --dest ../Renders/Bookmarks --width 1920 --samples 12 --title portrait
+blender -b --factory-startup -P render.py -- --dest ../Renders/Bookmarks --width 4224 --samples 12 --title wide
+blender -b --factory-startup -P render.py -- --dest ../Renders/Bookmarks --width 2080 --samples 24 --frames -3 -4 -5 -6 -7
 python stills.py
 ```
 
-The entrance still retains the photograph’s 4:3 aspect. The six bookmarks and the overview are different from the moving cameras. The website runs the camera moves directly in the browser. The nine 1440 × 810 stills in `docs/assets/film` follow the same shot order for browsers without a renderer. The first also serves as the loading image.
+The entrance still retains the photograph’s 4:3 aspect. The title uses the Building 1 bookmark. All three renders use the same camera position, direction and focal length. The 3840 × 2560 image matches the 3:2 reference. The portrait render extends the frame above and below the building, and the ultrawide render includes more of the scene at the sides. The browser selects one of the three files for the screen shape.
+
+The six bookmarks and the overview are independent of the moving cameras. The website runs the camera moves directly in the browser after the visitor chooses **Play cinematic**. The nine 1440 × 810 stills in `docs/assets/film` follow the same shot order for browsers without a renderer. Both versions start with the sign at the roundabout.
 
 The browser replaces the preview spray at the aerator with 32 jets. `docs/fountain.js` traces droplets and splashes in site coordinates and uses the same 45-second clock as the camera. Both browser renderers use these positions.
 
