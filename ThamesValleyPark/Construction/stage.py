@@ -12,6 +12,7 @@ WORK=ROOT/'.work'
 sys.path.insert(0,str(ROOT))
 from finishes_blender import generate,rig,air
 from palette import finishes
+from parking import vary_parking
 
 def args():
     p=argparse.ArgumentParser()
@@ -191,6 +192,7 @@ def load():
     if prototypes:
         lib=collection('99 | Mesh library')
         lib.hide_render=True;lib.hide_viewport=True
+    vary_parking(data,prototypes)
     for pk in data:
         for ent in pk['instances']:placements(pk,ent)
     return set(packs)

@@ -10,6 +10,7 @@ from mathutils import Vector,Euler
 import numpy as np
 import views
 from campus_info import READ_ME
+from wheels import BODY,WHEEL,HUBS,rolling_path
 ROOT=Path(__file__).resolve().parent
 FPS=24
 END=45*FPS
@@ -120,28 +121,42 @@ def barriers(scene,poses):
         linear(ob)
         linear(led.node_tree)
 
+def motorists(add,lib,poses):
+    # Keep the body and each hub as editable objects with subframe keys.
+    # The right hub faces outwards, so its local Y rotation has the other sign.
+    for j in (0,1):
+        name='Campus Drive · '+('A' if j==0 else 'B')
+        path='14 | Cars / On the road'
+        vehicle=add(name,lib[BODY].data,path)
+        vehicle['Driving']=BODY
+        wheels=[]
+        for k,hub in enumerate(HUBS):
+            label=('Rear' if k<2 else 'Front')+(' right' if k%2==0 else ' left')
+            wheel=add(name+' · '+label,lib[WHEEL].data,path)
+            wheel['Hub']=k
+            wheel.parent=vehicle
+            wheel.location=hub
+            wheels.append(wheel)
+        half=(len(poses)-1)//2
+        for i,p in enumerate(poses[j*half:(j+1)*half+1]):
+            frame=1+END*i/half
+            vehicle.location=p[:3]
+            vehicle.rotation_euler=p[3:6]
+            yoke(vehicle,'location',frame)
+            yoke(vehicle,'rotation_euler',frame)
+            for k,wheel in enumerate(wheels):
+                steer=p[12+k] if k>=2 else 0.
+                right=k%2==0
+                wheel.rotation_euler=(0.,-p[10+k] if right else p[10+k],steer+(pi if right else 0.))
+                yoke(wheel,'rotation_euler',frame)
+        for ob in [vehicle,*wheels]:linear(ob)
+
 def motion(scene,add,lib):
-    # Both cars share the same mesh. The two halves of their motion exchange
-    # at the loop boundary, avoiding jumps and duplicate frames.
-    if 'Saloon-00' in lib:
-        data=np.load(ROOT/'.work'/'site'/'gate-film.npy')
-        n=len(data)
-        assert n==1800
-        poses=np.vstack([data,data[0]])
-        poses[:,5]=np.unwrap(poses[:,5])
+    if BODY in lib:
+        poses=rolling_path(np.load(ROOT/'.work'/'site'/'gate-film.npy'))
+        assert len(poses)==1801
         barriers(scene,poses)
-        for j in (0,1):
-            vehicle=add('Campus Drive · '+('A' if j==0 else 'B'),lib['Saloon-00'].data,'14 | Cars / On the road')
-            vehicle['Driving']='Saloon-00'
-            for f in range(0,END+1,2):
-                index=(j+f/END)*n*.5
-                a=int(index);b=min(n,a+1)
-                p=poses[a]+(poses[b]-poses[a])*(index-a)
-                vehicle.location=p[:3]
-                vehicle.rotation_euler=p[3:6]
-                yoke(vehicle,'location',f+1)
-                yoke(vehicle,'rotation_euler',f+1)
-            linear(vehicle)
+        motorists(add,lib,poses)
     for ob in list(scene.objects):
         section=ob.get('section','')
         if not section.startswith('Fountain / ') or 'Aerator' in section:continue

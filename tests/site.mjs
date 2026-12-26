@@ -6,7 +6,7 @@ import {gunzipSync} from 'node:zlib';
 import {DURATION,filmFrame,filmShot,aerialShot,traffic,pose,angle,edgeDistance,terrain,toWeb} from '../docs/motion.js';
 import {Navigation} from '../docs/navigation.js';
 import {Fountain} from '../docs/fountain.js';
-import {Box3,Raycaster,Vector3} from '../docs/vendor/engine.js';
+import {Box3,Euler,Raycaster,Vector3} from '../docs/vendor/engine.js';
 import {atmosphere,sunshine,Weather} from '../docs/weather.js';
 
 const path=name=>new URL('../docs/'+name,import.meta.url);
@@ -221,6 +221,48 @@ test('the raised kerb below the sign follows a continuous curve',()=>{
         previous=y;
     }
 });
+test('all 27 yellow bars reach both curved edge lines and stop at the splitter island',()=>{
+    const d=geometry.find(m=>m.name==='gateway');
+    const {coords:[xs,ys],index}=meshData(d);
+    const paint=project.materials.findIndex(([name])=>name==='Ochre stripes');
+    const triangles=[];
+    for(let i=0;i<d.sizes[0];i++){
+        if(d.palette[i]===paint)triangles.push(index.slice(i*3,i*3+3));
+    }
+    for(const [x,y,angle] of [[-193.997,-45.024,-.076],[-181.83,-45.24,.14],[-205.72,-43.498,-.1]]){
+        const c=Math.cos(angle),s=Math.sin(angle);
+        const local=xs.map((v,i)=>{
+            const dx=v/d.unit-x,dy=ys[i]/d.unit-y;
+            return [dx*c+dy*s,dy*c-dx*s];
+        });
+        // Cut across each strip just inside both long edges as well as its centre.
+        for(let j=-4;j<=4;j++)for(const offset of [-.073,0,.073]){
+            const u=j*.38+offset,intervals=[];
+            for(const tri of triangles){
+                const ends=[];
+                for(let k=0;k<3;k++){
+                    const [a,b]=local[tri[k]],[p,q]=local[tri[(k+1)%3]];
+                    if(a===p || (a-u)*(p-u)>0)continue;
+                    const v=b+(q-b)*(u-a)/(p-a);
+                    if(Math.abs(v)<10)ends.push(v);
+                }
+                if(ends.length>=2)intervals.push([Math.min(...ends),Math.max(...ends)]);
+            }
+            const runs=[];
+            for(const [lo,hi] of intervals.sort(([a],[b])=>a-b)){
+                const last=runs.at(-1);
+                if(last && lo<last[1]+.002)last[1]=Math.max(last[1],hi);
+                else runs.push([lo,hi]);
+            }
+            const position=`Bar ${j+5} at ${x} m`;
+            // One continuous painted span plus the two outer yellow lines.
+            assert.ok(runs.length===3 || (x< -200 && runs.length===4),position);
+            for(const k of [0,runs.length-2])closeto(runs[k+1][0]-runs[k][1],.089,.035);
+            if(runs.length===4)assert.ok(runs[1][1]>1 && runs[2][0]<2.1,position);
+            assert.ok(runs.at(-2)[1]-runs[1][0]>5.7,position);
+        }
+    }
+});
 test('45-second tour closes exactly, including traffic, with no repeated final frame',()=>{
     assert.equal(project.film.length,9);
     assert.equal(project.film[0][0],0);
@@ -249,6 +291,47 @@ test('45-second tour closes exactly, including traffic, with no repeated final f
             closeto(a.arms[k],b.arms[k]);
             for(let c=0;c<8;c++)closeto(a.vehicles[k][c],b.vehicles[1-k][c]);
         }
+    }
+});
+test('wheels roll by each hub’s travel, steer through bends and rest at the gate',()=>{
+    const {body,wheel,hubs}=project.car;
+    assert.equal(hubs.length,4);
+    const moving=geometry.find(g=>g.name===body),rim=geometry.find(g=>g.name===wheel);
+    assert.ok(moving && rim);
+    const {coords:[x,,z]}=meshData(rim);
+    const radius=Math.max(...x.map((v,i)=>Math.hypot(v,z[i])))/rim.unit;
+    closeto(radius,.327,.001);
+    const hub=(p,k)=>new Vector3(...hubs[k]).applyEuler(new Euler(p[3],p[4],p[5],'ZYX'))
+        .add(new Vector3(...p.slice(0,3)));
+    for(const track of [data.gateFilm,data.gateLive,data.route]){
+        let bends=0,stops=0;
+        assert.equal(track.width,16);
+        for(let i=0;i<track.rows;++i){
+            const a=pose(track,i/20),b=pose(track,(i+1)/20),mid=pose(track,(i+.5)/20);
+            const rest=a[6]===0 && b[6]===0;
+            if(rest)stops++;
+            for(let k=0;k<4;++k){
+                const turn=angle(b[10+k]-a[10+k]);
+                const d=hub(a,k).distanceTo(hub(b,k));
+                closeto(turn*radius,d,.0018);
+                closeto(angle(mid[10+k]-a[10+k]),turn*.5);
+                if(rest)closeto(turn,0);
+            }
+            if(Math.abs(a[14])>.1){
+                bends++;
+                const direction=Math.sign(a[14]);
+                assert.ok(a[14]*a[15]>0 && a[15]>a[14]);
+                assert.ok(direction*angle(b[5]-a[5])>0);
+                assert.ok(direction*(angle(b[10]-a[10])-angle(b[11]-a[11]))>0);
+            }
+        }
+        assert.ok(bends>50);
+        if(track!==data.route)assert.ok(stops>=100);
+    }
+    for(let i=0;i<2;++i){
+        const a=traffic(data,0,'film',day).vehicles[i];
+        const b=traffic(data,DURATION,'film',day).vehicles[1-i];
+        for(let k=10;k<16;++k)closeto(a[k],b[k]);
     }
 });
 test('cars stop, wait, pass under a raised arm and clear the rear bumper before closing',()=>{
@@ -296,6 +379,28 @@ test('cars stop, wait, pass under a raised arm and clear the rear bumper before 
 });
 const survey=JSON.parse(gunzipSync(readFileSync(path('../ThamesValleyPark/Construction/Data/reading.json.gz'))));
 const carPark=id=>survey.find(([kind,way])=>kind==='land' && way===id)[3];
+test('adjacent parked cars differ in silhouette and paint, including the outer decks',()=>{
+    const cars=[];
+    for(const {name,values,width} of Object.values(data)){
+        const match=/^place\/(Saloon|Estate|Hatch)-(\d+)$/.exec(name);
+        if(!match)continue;
+        const [,body,n]=match;
+        const hex=project.materials.find(([label])=>label==='Vehicle '+Number(n))[1];
+        const rgb=Array.from(Buffer.from(hex,'hex'));
+        for(let i=0;i<values.length;i+=width)cars.push({name,body,rgb,x:values[i],y:values[i+1]});
+    }
+    assert.equal(cars.length,241);
+    let pairs=0;
+    for(const [i,a] of cars.entries())for(const b of cars.slice(i+1)){
+        const distance=Math.hypot(a.x-b.x,a.y-b.y);
+        if(distance<10.5)assert.notEqual(a.name,b.name);
+        if(distance>=6)continue;
+        pairs++;
+        assert.notEqual(a.body,b.body);
+        assert.ok(Math.hypot(...a.rgb.map((v,j)=>v-b.rgb[j]))>=55);
+    }
+    assert.ok(pairs>=90);
+});
 test('the two car parks beyond Building 5 stay empty while its front court is in use',()=>{
     const cars=Object.values(data).filter(d=>/^place\/(Saloon|Estate|Hatch)-/.test(d.name));
     function occupied(id){

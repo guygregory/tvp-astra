@@ -23,8 +23,8 @@ export function filmFrame(cuts, seconds, shot=filmShot(cuts,seconds)) {
     return [p(0),p(1),q(a[2],b[2],c[2])];
 }
 
-// 20 Hz positions, rotations, speed, brake and (on the gate route) the two
-// actuator positions. Unwrap yaw as we cross the end of either route.
+// 20 Hz positions, rotations, speed, brake, gate arms, four wheel angles
+// and front steering. Interpolate across each revolution along the short arc.
 export function pose(table,seconds) {
     const {width,values,rows}=table;
     const t=wrap(seconds*20,rows);
@@ -32,7 +32,7 @@ export function pose(table,seconds) {
     const out=[];
     for(let k=0;k<width;k++){
         const d=values[b+k]-values[a+k];
-        out[k]=values[a+k]+(t-i)*(k===5?angle(d):d);
+        out[k]=values[a+k]+(t-i)*(k===5 || (k>=10 && k<14)?angle(d):d);
     }
     return out;
 }

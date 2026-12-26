@@ -21,11 +21,11 @@ def ribbon(d,p,w,mat='Pale line',z=.026,step=1.65):
         d.mesh([(x,y,z) for x,y in stations],[(j,j+2,j+3,j+1) for j in range(0,len(stations)-2,2)],mat)
 def stripe(d,x0,y0,x1,y1,w=.105,m='Pale line',z=.021):
     ribbon(d,LineString([(x0,y0),(x1,y1)]),w,m,z,1.12)
-def dash(d,l,w=.11,on=1.,off=2.25,m='Pale line'):
+def dash(d,l,w=.11,on=1.,off=2.25,m='Pale line',z=.026,step=1.65):
     t=.08
     while t<l.length:
         b=min(l.length,t+on)
-        if b-t>.063:ribbon(d,substring(l,t,b),w,m)
+        if b-t>.063:ribbon(d,substring(l,t,b),w,m,z,step)
         t+=on+off
 def arrow(d,mat='Pale line',s=1.):
     q=[(-.27,-1.44),(.27,-1.44),(.27,.39),(.84,.39),(0,1.52),(-.84,.39),(-.27,.39)]

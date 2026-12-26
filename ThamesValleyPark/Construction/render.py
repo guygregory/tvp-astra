@@ -10,6 +10,7 @@ from mathutils import Vector
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from views import AERIALS,CUTS,PRESETS,at,shot
+from wheels import BODY,HUBS,RADIUS
 
 p=argparse.ArgumentParser()
 p.add_argument('--file',type=Path,default=HERE.parent/'Thames_Valley_Park.blend')
@@ -34,7 +35,33 @@ for f in meta:
 assert scene.render.fps==24 and scene.frame_end==1080 and scene.frame_start==1
 assert len(scene.timeline_markers)==len(CUTS)
 assert len(scene.sequence_editor.strips)==1
-assert sum(1 for ob in scene.objects if ob.get('Driving'))==2
+cars=sorted([ob for ob in scene.objects if ob.get('Driving')==BODY],key=lambda ob:ob.name)
+assert len(cars)==2
+for car in cars:
+    assert sorted(o['Hub'] for o in car.children)==list(range(4))
+    for wheel in car.children:
+        assert (wheel.location-Vector(HUBS[wheel['Hub']])).length<.0001
+        assert wheel.animation_data and wheel.data!=car.data
+# Check the saved actions themselves, independent of the motion generator.
+def hubs(car):
+    return {w['Hub']:(w.matrix_world.copy(),w.rotation_euler.y*(1 if w.location.y>0 else -1))
+            for w in car.children}
+for f in (1,32,83,121,145,186,331,526,765,1080):
+    scene.frame_set(f)
+    before=[hubs(car) for car in cars]
+    scene.frame_set(f+1)
+    for car,prev in zip(cars,before):
+        for k,(matrix,angle) in hubs(car).items():
+            travel=(matrix.translation-prev[k][0].translation).length
+            assert abs((angle-prev[k][1])*RADIUS-travel)<.002,(car.name,k,f)
+            if f in (121,145):assert angle==prev[k][1]
+scene.frame_set(1)
+opening=[hubs(car) for car in cars]
+scene.frame_set(1081)
+for car,start in zip(cars,reversed(opening)):
+    for k,(matrix,_) in hubs(car).items():
+        assert np.allclose(matrix,start[k][0],atol=.0003)
+scene.frame_set(1)
 bookmarks=sorted([ob for ob in scene.objects if 'Bookmark' in ob],key=lambda o:o['Bookmark'])
 assert len(bookmarks)==6
 # The 6.03 m gateway face is a single, uninterrupted quad on each side.

@@ -6,7 +6,7 @@ proposed relocation drawn in red on that plan. The origin, road furniture and
 planting are estimates from the reference photos and road centre lines.
 """
 from campus import *
-from civil import ribbon,stripe,dash
+from civil import ribbon,dash
 from lettering import label,sign
 from railings import knee_rail
 P=Pack('gateway','17 | Roundabout and entrance')
@@ -82,6 +82,33 @@ def entry_sign():
         for u,v in ((-.097,.897),(.03,.768)):
             t.bar('White paint',(-.091,-.146,.772),(u,-.146,v),.044)
 
+INNER_LINE=.381
+STRIP_GROUPS=[(-193.997,-45.024,-.076),(-181.83,-45.24,.14),(-205.72,-43.498,-.1)]
+
+def rumble_strips(d,island):
+    # The two lengths of each bar differ on a bend. Cut the complete strip
+    # against the inner yellow lines, including the flare by the roundabout.
+    approach=box(-218.,-54.,-172.,-30.)
+    lane=S['paving'].intersection(approach).buffer(-INNER_LINE).difference(island)
+    paint=[]
+    for x,y,a in STRIP_GROUPS:
+        f=Frame(x,y,0,a)
+        for j in range(9):
+            u=(j-4)*.38
+            bar=f.planar([(u-.084,-10),(u+.084,-10),(u+.084,10),(u-.084,10)])
+            paint.append(bar.intersection(lane))
+    # Follow every change of camber in the triangulated road. A single long
+    # quad can sink through the tarmac when seen from the low opening camera.
+    bands=shapely.union_all(paint)
+    with np.load(WORK/'site'/'ground.npz') as ground:
+        triangles=ground['v'][ground['t'],:2]
+    x0,y0,x1,y1=bands.bounds
+    mask=((triangles.max(1)>=[x0,y0])&(triangles.min(1)<=[x1,y1])).all(1)
+    for tri in triangles[mask]:
+        covered=Polygon(tri).intersection(bands)
+        if covered.area>1e-7:
+            d.polygon('Ochre stripes',covered,.005)
+
 def roadside():
     lamp(-187.37,-41.935,-1.32)
     lamp(-195.71,-50.24,1.45)
@@ -107,28 +134,26 @@ def roadside():
     pts=[rail.interpolate(j).coords[0] for j in np.linspace(0,rail.length,1+round(rail.length/1.91))]
     knee_rail(P,WORLD,pts)
     d=P.part('Approach / Yellow restrictions')
-    for off in (-.205,-.381):
-        ribbon(d,guide.offset_curve(off),.087,'Ochre stripes',.022,.71)
+    for off in (-.205,-INNER_LINE):
+        ribbon(d,guide.offset_curve(off),.087,'Ochre stripes',.008,.32)
     south=S['kerbs'].intersection(box(-216.,-50.14,-172.5,-44.62))
     for ln in lines(south):
         if ln.length<7.:continue
         if ln.coords[0][0]>ln.coords[-1][0]:ln=ln.reverse()
-        for off in (.205,.381):ribbon(d,ln.offset_curve(off),.087,'Ochre stripes',.024,.72)
+        for off in (.205,INNER_LINE):ribbon(d,ln.offset_curve(off),.087,'Ochre stripes',.008,.32)
     project(d.b)
     d=P.part('Approach / Rumble strips and lane paint')
     l=road(134914358)
-    dash(d,l,.093,2.051,4.27)
+    dash(d,l,.093,2.051,4.27,z=.003,step=.25)
     for i in (22817688,134914353):
         u=substring(road(i),2.,road(i).length-2.)
-        if i==134914353:dash(d,u,.107,1.416,3.25)
-    for x,y,a in [(-193.997,-45.024,-.076),(-181.83,-45.24,.14),(-205.72,-43.498,-.1)]:
-        t=d.at(x,y,0,a)
-        for i in range(9):
-            u=(i-4)*.38
-            stripe(t,u,-2.747,u,2.753,.168,'Ochre stripes',.023)
+        if i==134914353:dash(d,u,.107,1.416,3.25,z=.003,step=.25)
+    splitter=anchor(-208.595,-41.51,-.143)
+    island=LineString([(-2.4,0),(4.,0)]).buffer(.376,quad_segs=6)
+    rumble_strips(d,splitter.planar(island.exterior.coords))
     project(d.b)
-    d=P.part('Approach / Splitter island',anchor(-208.595,-41.51,-.143))
-    d.polygon('Kerb',[(x,y) for x,y in LineString([(-2.4,0),(4.,0)]).buffer(.376,quad_segs=6).exterior.coords],.112,.21)
+    d=P.part('Approach / Splitter island',splitter)
+    d.polygon('Kerb',island,.112,.21)
     d.block('Linen',3.92,0,.481,.227,.285,.71)
     for y in (-.149,.149):d.block('Road yellow',3.92,y,.418,.176,.013,.479)
     d.block('Road yellow',4.036,0,.418,.013,.244,.49)

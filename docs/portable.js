@@ -78,7 +78,8 @@ class Portable {
     renderWorld(world,camera,shadow,fixed=false){
         const gl=this.exe;
         const u=this.light.u;
-        const pair=(spot,i)=>[spot.x,spot.y,u.axle.value.getComponent(i),spot.z,spot.w,u.brake.value.getComponent(i)];
+        // Car in portable.c expects world XYZ. The light packs XZ and a heading.
+        const pair=(spot,i)=>[spot.x,u.axle.value.getComponent(i),spot.y,spot.z,spot.w,u.brake.value.getComponent(i)];
         const state=[
             ...camera.matrixWorld.elements,...u.lightSpace.value.elements,
             ...u.sunRay.value,...u.sunTint.value,...u.vault.value,...u.mistColour.value,
@@ -98,26 +99,31 @@ class Portable {
         gl.begin(w,h,shadow?1:m[0],shadow?1:m[5],camera.near,this.depth,this.cbuf,
             shadow?1:useCache?2:0,u.shadowOn.value);
         let triangles=0,calls=0;
+        const draw=mesh=>{
+            const g=mesh.geometry;
+            const a=g.attributes;
+            const count=Math.min(g.drawRange.count,a.position.count);
+            if(!count)return;
+            let record=this.cache.get(a.position);
+            if(!record){
+                record=[this.upload(a.position.array),this.upload(a.stamp.array)];
+                this.cache.set(a.position,record);
+            }else if(mesh===world.plume)frame(gl,record[0],a.position.array);
+            frame(gl,this.model,mesh.matrixWorld.elements);
+            const repeated=!!mesh.instanceMatrix,n=repeated?mesh.count:1;
+            if(repeated)frame(gl,this.placements,mesh.instanceMatrix.array.subarray(0,n*16));
+            const actor=mesh.material===this.light.crown?1:mesh.material===this.light.plant?2:
+                mesh===world.vehicles[0]?3:mesh===world.vehicles[1]?4:0;
+            gl.draw(count,...record,this.model,repeated?this.placements:0,n,actor);
+            triangles+=n*count;
+            calls++;
+        };
         const pass=mobile=>{
             for(const mesh of world.root.children){
                 if(!mesh.visible || fixed && mobile!==world.dynamic.has(mesh))continue;
-                const g=mesh.geometry;
-                const a=g.attributes;
-                const count=Math.min(g.drawRange.count,a.position.count);
-                if(!count)continue;
-                let record=this.cache.get(a.position);
-                if(!record){
-                    record=[this.upload(a.position.array),this.upload(a.stamp.array)];
-                    this.cache.set(a.position,record);
-                }else if(mesh===world.plume)frame(gl,record[0],a.position.array);
-                frame(gl,this.model,mesh.matrixWorld.elements);
-                const repeated=!!mesh.instanceMatrix,n=repeated?mesh.count:1;
-                if(repeated)frame(gl,this.placements,mesh.instanceMatrix.array.subarray(0,n*16));
-                const actor=mesh.material===this.light.crown?1:mesh.material===this.light.plant?2:
-                    mesh===world.vehicles[0]?3:mesh===world.vehicles[1]?4:0;
-                gl.draw(count,...record,this.model,repeated?this.placements:0,n,actor);
-                triangles+=n*count;
-                calls++;
+                draw(mesh);
+                // Wheels inherit the body's transform, visibility and cache pass.
+                for(const child of mesh.children)if(child.visible)draw(child);
             }
         };
         if(!useCache){

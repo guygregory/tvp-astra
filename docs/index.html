@@ -23,6 +23,15 @@
   <link rel="preload" href="./assets/film/1.webp" as="image" fetchpriority="high">
   <link rel="preload" href="./assets/title.svg" as="image">
   <link rel="stylesheet" href="./style.css">
+  <!-- Keep the motion sampler and both renderers on the same vehicle format. -->
+  <script type="importmap">
+    {"imports":{
+      "./scene.js":"./scene.js?v=2",
+      "./world.js":"./world.js?v=2",
+      "./motion.js":"./motion.js?v=2",
+      "./portable.js":"./portable.js?v=2"
+    }}
+  </script>
   <link rel="modulepreload" href="./vendor/engine.js">
 </head>
 <body class="opening">

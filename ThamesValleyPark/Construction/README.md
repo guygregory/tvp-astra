@@ -50,11 +50,14 @@ The build writes intermediate meshes to `.work`. Run the steps in order after a 
 | `civil.py`, `lake.py`, `city.py` | Site furniture, links, water, fountain and surrounding buildings |
 | `trees.py`, `sprays.py` | Tree varieties, the belt of trees beside the lodge, shrubs, branch textures and placement |
 | `gateway.py`, `railings.py` | SG-1, its gravel apron, the diamond-section timber rail and road markings |
-| `lodge.py`, `driving.py`, `traffic.py` | The two independent arm pivots, vehicle swept paths, stops and low-volume traffic |
+| `lodge.py`, `driving.py`, `traffic.py`, `wheels.py` | Gate arms, paths, stops, vehicle geometry, steering and wheel rotation |
+| `parking.py` | Assign contrasting body styles and colours across nearby occupied bays |
 | `views.py`, `animate.py` | Six bookmarks, overview, lodge cameras, nine paired camera moves and synchronised audio |
 | `stage.py`, `finishes_blender.py` | Native collections, Geometry Nodes, linked objects, lighting, shaders and packing |
 
 The opening rise follows the entrance sign for five seconds. The kerb, road markings and timber rail share the curve defined by `sign_bend` in `campus.py`. The next shot shows all five buildings. It picks up the camera position and speed of the closing lake shot. In these two aerial views, the `filmGrove` mesh screens the two empty car parks beyond Building 5. The viewer hides this mesh in Explore.
+
+Each set of nine yellow bars follows the road surface and meets the inner yellow line on either side. The last set splits around the traffic island. The parking pass preserves all 241 occupied bays and varies both the vehicle shape and paint within six metres, including across adjacent decks.
 
 The Microsoft sign on Building 1 is a separate assembly. In `facades.py`, `headquarters_sign` hangs the lettering on two metal rails between the side walls of the recessed atrium. The plates and rail positions are estimated from the reference photograph. The rails clear the glass by about a metre.
 
@@ -63,6 +66,8 @@ The glass canopy projects over an open landing. The front edge of the revolving 
 Buildings 1, 4 and 5 have recessed entrances. The two inner walls use matte silver panels between the floors and between inset window bays. Their panel widths follow the reference photograph and vary with the depth of the recess. Building 2 retains its curved drum and Building 3 has a flush entrance.
 
 The gate routes are sampled at 20 Hz. Each car brakes to a stop, waits 0.81 seconds and stays stationary for the 1.71-second lift. It moves off after a further 0.22 seconds. Closing begins 0.51 seconds after the rear of the car clears by at least 1.06 m. The descent lasts 2.05 seconds. The 126-second daytime circuit has its own timing. In the 90-second cinematic circuit the identical cars are 45 seconds apart, so the cut loops smoothly. The short gate study in the viewer repeats both passages for inspection.
+
+Each moving saloon has four separate wheels. The rear axle follows the body heading and each front wheel turns along its own path. The distance each hub travels determines its rotation, using a nominal tyre radius of 327 mm. The effective radius varies by less than 0.7 mm to close a complete lap. Blender uses continuous angles for motion blur. The viewer stores the same angles modulo one turn so pausing, skipping and changing frame rate keep the wheels in sync.
 
 ## Refresh the website
 

@@ -8,12 +8,76 @@ from scipy.ndimage import gaussian_filter1d,minimum_filter1d
 from scipy.interpolate import CubicSpline
 from collections import Counter
 from pathlib import Path
+from wheels import FRONT,REAR,BODY,WHEEL,RADIUS
 P=Pack('vehicles','14 | Cars')
 R=random.Random(825)
-def car(style,paint):
+
+def wheel_wells(d,body,paint):
+    # Recess the sill and inner arch lining far enough to clear a tyre at
+    # full steering lock. Preserve the original bonnet and shoulder sections.
+    source=np.array(body)
+    xs=source[:,0,0]
+    arches=[REAR,FRONT]
+    radius=.37
+    cuts=set(xs)
+    for x in arches:
+        cuts.update(x+radius*np.cos(np.linspace(0,pi,21)))
+        cuts.update([x-radius-.007,x+radius+.007])
+    rings=[]
+    for x in sorted(cuts):
+        j=np.clip(np.searchsorted(xs,x),1,len(xs)-1)
+        ring=source[j-1]+(source[j]-source[j-1])*((x-xs[j-1])/(xs[j]-xs[j-1]))
+        dx=min(abs(x-a) for a in arches)
+        if dx<=radius+1.e-7:
+            z=RADIUS+sqrt(max(0,radius**2-dx**2))
+            for sign,(a,b,c,e,f) in [(1,(1,2,3,4,5)),(-1,(0,13,12,11,10))]:
+                w=abs(ring[e,1])
+                ring[a,1]=sign*.461
+                ring[b,1:]=[sign*.461,z-.012]
+                ring[c,1:]=[sign*(w-.009),z]
+                ring[e,2]=max(z+.025,ring[e,2])
+                ring[f,2]=max(ring[e,2]+.02,ring[f,2])
+        rings.append(ring)
+    for a,b in zip(rings,rings[1:]):
+        for i in range(14):
+            j=(i+1)%14
+            inside=abs(a[1,1])<.47 and abs(b[1,1])<.47 and i in (1,2,12,13)
+            d.face('Rubber' if inside else paint,a[i],a[j],b[j],b[i])
+    d.face(paint,*rings[0],flip=True)
+    d.face(paint,*rings[-1])
+
+def running_gear():
+    pack=Pack('rolling','14 | Cars')
+    car(0,0,pack)
+    # A shared wheel with its hub at the origin and the alloy facing +Y.
+    # Curved shoulders and the recess behind the spokes rotate with the rim.
+    d=pack.part('On the road / Wheel',prototype=WHEEL)
+    def revolve(mat,profile):
+        d.loft(mat,[[(r*cos(tau*i/40),y,-r*sin(tau*i/40)) for i in range(40)]
+                    for y,r in profile],cap=False)
+    revolve('Rubber',[(-.113,.219),(-.114,.296),(-.096,.319),(-.077,RADIUS),
+                      (.077,RADIUS),(.096,.319),(.114,.296),(.115,.232)])
+    revolve('Matte black',[(.115,.232),(.112,.219),(-.113,.219)])
+    revolve('Steel',[(.112,.221),(.121,.225),(.122,.209),(.112,.203),(.048,.203)])
+    d.beam('Matte black',(0,-.113,0),(0,.050,0),.22,40)
+    d.beam('Slate',(0,.049,0),(0,.062,0),.168,32)
+    d.beam('Mullion',(0,.064,0),(0,.119,0),.064,20)
+    d.beam('Graphite',(0,.118,0),(0,.123,0),.032,20)
+    for i in range(5):
+        a=tau*i/5+.181
+        def point(r,y,offset=0):return (r*cos(a+offset),y,r*sin(a+offset))
+        d.bar('Zinc',point(.036,.104),point(.117,.114),.027,.043)
+        for side in (-1,1):
+            d.bar('Zinc',point(.104,.114,side*.05),point(.214,.11,side*.163),.019,.023)
+        d.beam('Joint',point(.045,.12,.56),point(.045,.126,.56),.009,6)
+    d.beam('Matte black',(.196,.098,0),(.196,.128,0),.009,8)
+    pack.save()
+
+def car(style,paint,rolling=None):
     # The three silhouettes share wheels and a common +X forward convention.
     name=['Saloon','Estate','Hatch'][style]+'-%02d'%paint
-    d=P.part('Fleet / '+name,prototype=name)
+    d=(rolling.part('On the road / Body',prototype=BODY) if rolling else
+       P.part('Fleet / '+name,prototype=name))
     m='Vehicle %d'%paint
     W=[.884,.919,.853][style]
     L=[2.228,2.296,2.025][style]
@@ -28,8 +92,9 @@ def car(style,paint):
     for x,w,h in [(-1,.769,-.084),(-.948,.953,.017),(-.782,1.,.031),(-.428,.993,.028),
                   (.052,.981,.016),(.452,.998,-.021),(.718,1.,-.073),(.92,.938,-.187),(.994,.811,-.282)]:
         body.append(section(x*L,w*W,waist+h,.168+(.032 if abs(x)>.75 else 0)))
-    d.loft(m,body)
-    d.block('Matte black',0,0,.203,L*1.87,W*1.766,.117)
+    if rolling:wheel_wells(d,body,m)
+    else:d.loft(m,body)
+    d.block('Matte black',0,0,.203,L*1.87,.934 if rolling else W*1.766,.117)
     def glass_section(x,width,z):
         h=z-waist
         q=width*W
@@ -50,7 +115,8 @@ def car(style,paint):
         d.mesh(a0+b0,[(k,k+5,k+6,k+1) for k in range(4)],m)
     for k in [-1,1]:
         w=W*k
-        d.bar('Rubber',(-L*.785,w*.992,.256),(L*.76,w*.992,.256),.066,.071)
+        ends=(REAR+.384,FRONT-.384) if rolling else (-L*.785,L*.76)
+        d.bar('Rubber',(ends[0],w*.992,.256),(ends[1],w*.992,.256),.066,.071)
         d.bar('Zinc',(rear*L,w*.944,waist+.019),(.506*L,w*.944,waist+.019),.023)
         for x,b,q,z,mat,size in [(rear,crest,.802,roof-.062,m,.151),(crest,upright,.807,roof-.02,m,.093),
                                (-.099,-.11,.824,roof-.029,'Rubber',.091),(.551,.146,.805,roof-.083,m,.073)]:
@@ -79,6 +145,7 @@ def car(style,paint):
     for z in [.553,.596,.639]:
         d.block('Graphite',L+.008,0,z,.043,.688,.027)
     d.block('Steel',L+.024,0,.626,.031,.115,.068)
+    if rolling:return BODY
     for X in (-L*.637,L*.616):
         for side in (-1,1):
             y0=side*(W-.09);y1=y0+.167*side
@@ -211,3 +278,4 @@ def route():
 if __name__=='__main__':
     route()
     parking()
+    running_gear()

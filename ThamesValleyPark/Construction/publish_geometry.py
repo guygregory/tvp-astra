@@ -11,6 +11,7 @@ import numpy as np
 from palette import finishes
 from views import OVERVIEW,TEST
 from sitegrid import buildings,foot
+from wheels import BODY,WHEEL,HUBS,rolling_path
 HERE=Path(__file__).resolve().parent
 SOURCE=HERE/'.work'/'export'
 SITE=HERE/'.work'/'site'
@@ -182,10 +183,11 @@ def groups():
         # Five centimetres or better on the distant vegetation.
         target=far if key.startswith('far-') else land
         target.motion('place/'+key,poses[key],1000 if target!=far else 100)
-    lane=np.load(SITE/'lane.npy')
-    land.motion('route',lane,10000)
-    land.motion('gateFilm',np.load(SITE/'gate-film.npy'),10000)
-    land.motion('gateLive',np.load(SITE/'gate-live.npy'),10000)
+    for name,file in [('route','lane'),('gateFilm','gate-film'),('gateLive','gate-live')]:
+        path=rolling_path(np.load(SITE/(file+'.npy')))[:-1]
+        # Bounded phases avoid loss of precision in 32-bit browser tables.
+        path[:,10:14]%=2*np.pi
+        land.motion(name,path,10000)
     land.motion('lamps',np.array(json.loads((SITE/'lights.json').read_text())),1000)
     # Camera collision height lookup over surveyed campus terrain.
     from campus import drape
@@ -195,9 +197,10 @@ def groups():
     a,b,c=planes[ix].transpose(2,0,1)
     land.motion('ground',np.where(ix>=0,a*x+b*y+c,0.),100)
     manifest={
-        'version':1,'views':catalogue['views'],'film':catalogue['film'],
+        'version':2,'views':catalogue['views'],'film':catalogue['film'],
         'overview':OVERVIEW,'gate':[TEST[i] for i in (132,131,134)],
         'booms':json.loads((SITE/'barriers.json').read_text()),
+        'car':dict(body=BODY,wheel=WHEEL,hubs=HUBS),
         'buildings':[[[round(x,3),round(y,3)] for x,y in p.exterior.coords[:-1]] for p in foot.values()],
         'materials':[[name,*[f[k] for k in ('color','kind','rough','metal','texture','scale','emission')]] for name,f in finishes.items()],
         'bundles':{part.name:part.write() for part in (core,land,far)}
