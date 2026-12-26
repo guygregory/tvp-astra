@@ -92,7 +92,7 @@
           </div>
         </div>
       </div>
-      <button class="glass" id="about" title="About and controls" aria-label="About and controls"><svg aria-hidden="true"><use href="#info"/></svg></button>
+      <button class="glass" id="about" title="About, controls and credits" aria-label="About, controls and credits" aria-haspopup="dialog" aria-controls="guide"><svg aria-hidden="true"><use href="#info"/></svg></button>
       <a id="github" class="glass" href="https://github.com/guygregory/tvp-astra" target="_blank" rel="noopener noreferrer" title="View on GitHub" aria-label="View on GitHub in a new tab"><svg aria-hidden="true"><use href="#octocat"/></svg></a>
       <button class="glass" id="hide" title="Hide controls (H)" aria-label="Hide controls (H)" aria-pressed="false"><svg aria-hidden="true"><use href="#eye"/></svg></button>
       <button class="glass" id="full" title="Enter fullscreen" aria-label="Enter fullscreen"><svg aria-hidden="true"><use href="#expand"/></svg></button>
@@ -153,7 +153,6 @@
       <button class="glass" id="photo" title="Download a snapshot" aria-label="Download a snapshot"><svg aria-hidden="true"><use href="#camera"/></svg></button>
     </div>
   </footer>
-  <div class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
   <div id="filmLine" aria-hidden="true" hidden><b></b></div>
   <button id="reveal" hidden class="glass" title="Show controls (H)" aria-label="Show controls"><svg aria-hidden="true"><use href="#eye-off"/></svg></button>
   <div id="toast" role="status" hidden></div>
@@ -162,6 +161,7 @@
   <button id="dismiss" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button>
   <h2 id="heading">Microsoft Campus</h2>
   <p>Thames Valley Park, Reading</p>
+  <p class="fine map-source">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p>
   <p>Start by the roundabout and follow the crescent of five buildings around the lake. Building 1 is Microsoft’s UK headquarters.</p>
   <div id="quick" hidden>
     <button class="glass pill" id="fromAbove"><svg aria-hidden="true"><use href="#aerial"/></svg>Campus overview</button>
@@ -180,7 +180,7 @@
   <h3>About this study</h3>
   <p>An independent exterior model by <a href="https://github.com/guygregory" target="_blank" rel="noopener noreferrer">Guy Gregory</a>, made in Blender and Three.js. Positions and details are approximate. This is not a Microsoft publication.</p>
   <p><em>Thames Reach</em> is an original instrumental created with ElevenLabs. <a href="./assets/thames-reach.mp3" target="_blank" rel="noopener noreferrer">Listen to the score</a>.</p>
-  <p class="fine">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. Contains Environment Agency information under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>. Skies and surface textures from <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">Poly Haven</a>. <a href="https://github.com/guygregory/tvp-astra" target="_blank" rel="noopener noreferrer">Model, sources and credits</a>.</p>
+  <p class="fine">Contains Environment Agency information under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>. Skies and surface textures from <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">Poly Haven</a>. <a href="https://github.com/guygregory/tvp-astra" target="_blank" rel="noopener noreferrer">Model, sources and credits</a>.</p>
 </dialog>
 <script type="module" src="./app.js"></script>
 </body>

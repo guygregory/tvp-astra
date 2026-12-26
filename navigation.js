@@ -4,12 +4,14 @@ import { aerialShot, angle, blend, clamp, ease, edgeDistance, filmFrame, filmSho
 const fromSite=point=>new Vector3(...toWeb(point));
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const polar=(eye,aim)=>new Spherical().setFromVector3(eye.clone().sub(aim));
+const NEAR=.114, AERIAL_NEAR=8;
+const skyline=new Set(['Headquarters','Across the arc','Roofscape']);
 export class Navigation {
     constructor(canvas, plan, world, ask, manual) {
         this.plan=plan;
         this.world=world;
         this.ask=ask;
-        this.camera=new PerspectiveCamera(48,1,.114,9400);
+        this.camera=new PerspectiveCamera(48,1,NEAR,9400);
         this.lens=32;
         this.controls=new OrbitControls(this.camera,canvas);
         Object.assign(this.controls,{
@@ -40,7 +42,13 @@ export class Navigation {
     focus(lens,shot=null) {
         this.lens=lens;
         const a=this.camera.aspect;
-        if(aerialShot(shot)){
+        const aerial=aerialShot(shot);
+        // At 400 m the neighbours' windows sit just 39 mm off the walls.
+        // A street-level near plane rounds both to the same depth on phones.
+        // The high passes have clear foreground. Keep the plane fixed within
+        // each pass and restore close focus for the sign and free navigation.
+        this.camera.near=aerial?AERIAL_NEAR:skyline.has(shot)?4:NEAR;
+        if(aerial){
             // Fit Blender's full 36 mm horizontal frame, even in portrait.
             this.camera.fov=MathUtils.radToDeg(2*Math.atan(18/(a*lens)));
         }else{
