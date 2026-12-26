@@ -2,7 +2,8 @@
 // is one basis change at the root. Repeated meshes use the same local axes
 // and XYZ Euler convention as their Geometry Nodes placement points.
 import * as T from './vendor/engine.js';
-import { fountain, traffic } from './motion.js';
+import { aerialShot, filmShot, traffic } from './motion.js';
+import { Fountain } from './fountain.js';
 const vehicle=/^(Hatch|Estate|Saloon)-/;
 const spray=/^(Crown|Ripples|Falling spray)/;
 const geometry=data=>{
@@ -49,7 +50,6 @@ export class World {
         this.root.rotation.x=-Math.PI*.5;
         this.terrain=[];
         this.index=new Map();
-        this.moves=[];
         this.library=new Map();
         this.actors=[];
         this.cells=[];
@@ -67,16 +67,27 @@ export class World {
         this.ground=this.tables.ground;
         for(const part of parts) {
             if(!part.position)continue;
-            const {name}=part,g=geometry(part);
+            const {name}=part;
+            // Replace the individual Blender preview meshes with one
+            // time-resolved spray, including its splash at the lake surface.
+            if(spray.test(name) && name!=='Crown')continue;
+            if(name==='Crown')this.fountain=new Fountain(plan.materials.findIndex(m=>m[0]==='Jet'),tier);
+            const g=geometry(name==='Crown'?this.fountain:part);
             if(poses.has(name)){this.library.set(name,name.startsWith('far-')?crown(this.plan,name):g);continue;}
             const material=spray.test(name)?light.spray:['terrain','valley'].includes(name)?light.earth:light.normal;
-            const mesh=new T.Mesh(g,material);
+            // Use the botanical shader for the aerial grove's cutout leaves.
+            const mesh=name==='filmGrove'?new T.InstancedMesh(g,light.plant,1):new T.Mesh(g,material);
             this.root.add(mesh);
             mesh.name=name+(part.tile?' '+part.tile:'');
             this.index.set(mesh.name,mesh);
-            if(spray.test(name)) {
+            if(name==='filmGrove'){
+                this.grove=mesh;
+                mesh.visible=false;
+            } else if(spray.test(name)) {
                 mesh.position.set(-38,81,-5.02);
-                this.moves.push(mesh);mesh.renderOrder=6;
+                this.plume=mesh;
+                mesh.renderOrder=6;
+                g.boundingSphere.set(new T.Vector3(0,0,1.5),5);
             } else if(name.startsWith('Arm ')){
                 const pivot=plan.booms.find(p=>'Arm '+p.name===name);
                 mesh.position.fromArray(pivot.pivot);
@@ -106,7 +117,8 @@ export class World {
             this.root.add(car);
             this.vehicles.push(car);
         }
-        this.dynamic=new Set([...this.moves,...this.vehicles,...this.actors]);
+        this.dynamic=new Set([this.plume,...this.vehicles,...this.actors]);
+        if(this.grove)this.dynamic.add(this.grove);
         this.poses=[];
         light.addLights(this.tables.lamps);
         this.root.updateMatrixWorld(true);
@@ -177,10 +189,8 @@ export class World {
     }
 
     setMotion(clock,mode,weather,second=true) {
-        for(const mesh of this.moves){
-            const [turn,r,h]=fountain(mesh.name,clock);
-            mesh.rotation.z=turn;mesh.scale.set(r,r,h);
-        }
+        this.aerial=mode==='film' && aerialShot(filmShot(this.plan.film,clock)[2]);
+        this.waterTime=clock;
         const cars=traffic(this.tables,clock,mode,weather,second);
         this.poses=cars.vehicles;
         for(let i=0;i<2;++i) {
@@ -201,9 +211,17 @@ export class World {
         const lite=this.tier===0;
         const cost=main?this.tier:0;
         const eye=depth?new T.Vector3(-10,0,-21):camera.position;
+        if(this.grove)this.grove.visible=main && this.aerial;
         for(const car of this.vehicles)car.visible=main&&!!this.poses[this.vehicles.indexOf(car)];
         for(const arm of this.actors)arm.visible=main;
-        for(const m of this.moves)m.visible=main&&eye.distanceToSquared(WATER)<360*360;
+        const field=this.frustum;
+        if(!probe)field.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+        this.plume.visible=(main || pass==='mirror') && eye.distanceToSquared(WATER)<360*360 &&
+            field.intersectsSphere(SPRAY_BOUNDS);
+        if(this.plume.visible){
+            this.fountain.update(this.waterTime,eye.x-WATER.x,WATER.z-eye.z,eye.y-WATER.y);
+            this.plume.geometry.attributes.position.needsUpdate=true;
+        }
         if(main && this.last===pass && this.fast===fast && this.hasTraffic===weather.traffic &&
             this.lastCamera.equals(camera.matrixWorld) && this.lastProjection.equals(camera.projectionMatrix))return;
         this.last=pass;
@@ -212,8 +230,6 @@ export class World {
             this.lastProjection=camera.projectionMatrix.clone();
             this.fast=fast;this.hasTraffic=weather.traffic;
         }
-        const field=this.frustum;
-        if(!probe)field.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
         for(const obj of this.terrain) {
             const {sphere,name,mesh,office}=obj;
             mesh.visible=false;
@@ -302,4 +318,5 @@ export class World {
         }
     }
 }
-const WATER=new T.Vector3(-38,-5,-81);
+const WATER=new T.Vector3(-38,-5.02,-81);
+const SPRAY_BOUNDS=new T.Sphere(new T.Vector3(-38,-3.52,-81),5);

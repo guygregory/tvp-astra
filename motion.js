@@ -9,9 +9,14 @@ export const ease = t => (t=clamp(t),t*t*(3-2*t));
 export const blend = (a,b,t) => a+(b-a)*t;
 export const toWeb = v => [v[0],v[2],-v[1]];
 
-export function filmFrame(cuts, seconds) {
+export const aerialShot = title => title==='Five buildings'||title==='The lake';
+export function filmShot(cuts, seconds) {
     const t=wrap(seconds,DURATION);
-    const [start,end,,a,b,c]=cuts.find(s=>t>=s[0] && t<s[1]) || cuts[0];
+    return cuts.find(s=>t>=s[0] && t<s[1]) || cuts[0];
+}
+export function filmFrame(cuts, seconds, shot=filmShot(cuts,seconds)) {
+    const t=wrap(seconds,DURATION);
+    const [start,end,,a,b,c]=shot;
     const u=(t-start)/(end-start),v=1-u;
     const q=(x,y,z)=>v*v*x+2*u*v*y+u*u*z;
     const p=i=>a[i].map((x,k)=>q(x,b[i][k],c[i][k]));
@@ -42,16 +47,6 @@ export function traffic(data,t,mode,environment,secondCar=true) {
     const b=paired ? pose(trace,clock+45) : secondCar ? pose(data.route,(t+94.25)*90/126) : null;
     return {vehicles:b?[a,b]:[a],arms:[8,9].map(k=>Math.max(a[k],b?.[k]||0))};
 }
-export function fountain(name,seconds) {
-    const k=Number(name.at(-1))||0;
-    const phase=TAU*wrap(seconds,DURATION)/DURATION;
-    const ripple=name==='Ripples';
-    const turns=k?[0,-7,6,-4][k]:ripple?-3:0;
-    const displacement=.035*Math.sin((18+4*k)*phase)+.019*Math.sin(37*phase+2*k);
-    const scale=ripple ? 1+.057*Math.sin(28*phase) : 1-.27*displacement;
-    return [phase*turns,scale,ripple?1:1+displacement];
-}
-
 // Grid samples in east / north order. Clamp the camera to the surveyed
 // surface, interpolating the four nearest 1 m elevations under its footprint.
 export function terrain(grid,east,north) {

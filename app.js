@@ -20,13 +20,26 @@ const meter=document.querySelector('progress');
 const filmLine=document.querySelector('#filmLine b');
 const desired=new URLSearchParams(location.search).get('weather');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+// These stills follow the nine cuts even when neither 3D renderer is available.
+// The six numbered bookmarks remain independent, including the Building 5 view.
+const slides=[
+    [0,'The Microsoft sign at the entrance to Thames Valley Park'],
+    [null,'The five offices around the lake'],
+    [1,'The entrance to Microsoft UK headquarters'],
+    [1,'The roof of Building 1'],
+    [null,'Across the crescent of offices'],
+    [null,'The lake fountain and the lawn'],
+    [4,'The entrance to Building 4'],
+    [null,'The rooftops seen from above'],
+    [null,'The lake and all five buildings']
+];
 const weather=new Weather(report);
 const score=new Score(sound);
 
 let api,plan,ready=false,flat=false,opening=true,mode='explore';
 let selected=0,gateAngle=0,gateStart=0,setting='day',environment;
 let notifyTimer,hideTimer,skipTimer,frameId,previous=0,dirty=true,concealed=false;
-let currentPoster=1,requestShot=false,failed=false;
+let currentPoster=0,currentSlide=0,requestShot=false,failed=false;
 const usable=()=>!!api && !flat;
 const touring=()=>mode==='film';
 
@@ -126,11 +139,12 @@ function indicate(index){
             rail.scrollBy({left:rect.left-viewport.left+(rect.width-viewport.width)*.5,behavior:reduced.matches||index===0?'instant':'smooth'});
     }
 }
-function still(index){
-    if(currentPoster===index)return;
+function still(index,slide=null){
+    if(currentPoster===index && currentSlide===slide)return;
     currentPoster=index;
-    poster.src='./assets/view'+(index+1)+'.webp';
-    poster.alt=plan?.views[index]?.[1]||views[index]?.textContent.trim()||'The campus at Thames Valley Park';
+    currentSlide=slide;
+    poster.src=slide===null?'./assets/view'+(index+1)+'.webp':'./assets/film/'+(slide+1)+'.webp';
+    poster.alt=slides[slide]?.[1]||plan?.views[index]?.[1]||views[index]?.textContent.trim()||'The campus at Thames Valley Park';
 }
 function splash(open) {
     opening=open;
@@ -139,7 +153,7 @@ function splash(open) {
     $('title').disabled=open;
     if(api)api.nav.controls.enabled=usable() && !open;
     if(open){
-        still(1);
+        still(0,0);
         show('toast',false);
         hide(false);
     } else {
@@ -174,7 +188,7 @@ function sync(){
     if(api)api.nav.controls.enabled=usable()&&!opening;
     sound();
 }
-function change(next){
+function change(next,autoplay=false){
     const before=mode;
     panel(false);
     api?.nav.stop();
@@ -182,7 +196,7 @@ function change(next){
     mode=next;
     if(mode!=='explore')indicate(null);
     if(opening)splash(false);
-    if(touring())score.start();
+    if(touring())score.start(autoplay);
     if(touring() || before==='film' || next==='gate' || before==='gate')applyLight();
     wake();
     sync();
@@ -275,8 +289,11 @@ function tick(now){
     if(touring())filmLine.style.transform=`scaleX(${seconds/DURATION})`;
     if(flat){
         if(touring()){
-            still(Math.floor(seconds*6/DURATION));
-            indicate(currentPoster);
+            const slide=Math.floor(seconds*slides.length/DURATION);
+            if(slide!==currentSlide || selected!==currentPoster){
+                still(slides[slide][0],slide);
+                indicate(currentPoster);
+            }
             schedule();
         }
         return;
@@ -312,7 +329,7 @@ function saveBlob(blob){
     setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function shot(){
-    if(flat)download(poster.src,`View-${currentPoster+1}.webp`);
+    if(flat)download(poster.src,currentSlide===null?`View-${currentPoster+1}.webp`:`Scene-${currentSlide+1}.webp`);
     else{requestShot=true;ask();}
 }
 function fallback(error){
@@ -320,7 +337,7 @@ function fallback(error){
     clearTimeout(skipTimer);
     failed=true;
     ready=false;
-    console.warn('Using the six rendered stills.',error);
+    console.warn('Using the rendered stills.',error);
     flat=true;
     if(!opening && !touring()){
         change('explore');
@@ -329,7 +346,7 @@ function fallback(error){
         indicate(i);
     }
     sync();
-    if(opening)link();
+    if(opening)startVisit();
     if(touring())ask();
 }
 function skip(){
@@ -484,6 +501,15 @@ if(matchMedia('(pointer: coarse)').matches){
     write('dragTip','Drag to orbit');
     write('zoomTip','Pinch to zoom');
 }
+function startVisit(){
+    if(location.hash || desired || reduced.matches || guide.open){
+        link();
+        return;
+    }
+    // Prepare the first draw before starting the five-second rise.
+    if(usable())api.render(0,performance.now(),'film',0);
+    change('film',true);
+}
 async function load(){
     try {
         progress(2);
@@ -499,7 +525,7 @@ async function load(){
         if(Object.hasOwn(scenes,desired))setting=desired;
         applyLight();
         if(setting==='live')weather.refresh();
-        if(!flat)link();
+        if(!flat)startVisit();
         if(!navigator.connection?.saveData)score.preload();
     }catch(e){fallback(e);}
 }
