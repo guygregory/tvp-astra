@@ -1,0 +1,305 @@
+// Survey meshes retain the Blender coordinate system and metre scale. There
+// is one basis change at the root. Repeated meshes use the same local axes
+// and XYZ Euler convention as their Geometry Nodes placement points.
+import * as T from './vendor/engine.js';
+import { fountain, traffic } from './motion.js';
+const vehicle=/^(Hatch|Estate|Saloon)-/;
+const spray=/^(Crown|Ripples|Falling spray)/;
+const geometry=data=>{
+    const q=new T.BufferGeometry();
+    q.setAttribute('position',new T.BufferAttribute(data.position,3));
+    q.setAttribute('stamp',new T.BufferAttribute(data.stamp,4,true));
+    if(data.face)q.setAttribute('normal',new T.BufferAttribute(data.face,3,true));
+    q.computeBoundingSphere();
+    q.userData.ranges=data.sizes.map(count=>count*3);
+    q.userData.ranges.push((data.coarse??data.sizes[0])*3);
+    return q;
+};
+function crown(plan,key){
+    const tree=Number(key.slice(-2));
+    const leaf=plan.materials.findIndex(m=>m[0]==='Leaf '+[1,4,5,2,10,3,6,9][tree]);
+    const position=new Float32Array([-6.5,0,-1,6.5,0,-1,6.5,0,12,-6.5,0,-1,6.5,0,12,-6.5,0,12]);
+    const stamp=new Uint8Array(24);
+    for(let j=0;j<6;j++)stamp.set([leaf,255,tree,0],4*j);
+    return geometry({position,stamp,sizes:[2,2,2]});
+}
+const countFor=(mesh,level)=>{
+    mesh.geometry.setDrawRange(0,mesh.geometry.userData.ranges[level]);
+};
+export function download(name,callback) {
+    return new Promise((resolve,reject)=>{
+        const worker=new Worker(new URL('./decode.js',import.meta.url));
+        const done=()=>{worker.terminate();clearTimeout(timer);};
+        const timer=setTimeout(()=>{done();reject(new Error('Model download timed out'));},55000);
+        worker.onerror=e=>{done();reject(new Error(e.message||'Model decoder failed'));};
+        worker.onmessage=({data})=>{
+            done();
+            if(data.error)reject(new Error(data.error));
+            else {callback(name);resolve(data.parts);}
+        };
+        worker.postMessage({name});
+    });
+}
+
+export class World {
+    constructor(groups,plan,light,tier) {
+        this.plan=plan;this.light=light;this.tier=tier;
+        this.root=new T.Group();
+        this.root.name='Thames Valley Park';
+        this.root.rotation.x=-Math.PI*.5;
+        this.terrain=[];
+        this.index=new Map();
+        this.moves=[];
+        this.library=new Map();
+        this.actors=[];
+        this.cells=[];
+        this.batches=[];
+        this.frustum=new T.Frustum();
+        this.projection=new T.Matrix4();
+        this.tables={};
+        this.vehicles=[];
+        const parts=groups.flat();
+        const poses=new Map();
+        for(const p of parts)if(p.rows!==undefined) {
+            if(p.name.startsWith('place/'))poses.set(p.name.slice(6),p);
+            else this.tables[p.name]=p;
+        }
+        this.ground=this.tables.ground;
+        for(const part of parts) {
+            if(!part.position)continue;
+            const {name}=part,g=geometry(part);
+            if(poses.has(name)){this.library.set(name,name.startsWith('far-')?crown(this.plan,name):g);continue;}
+            const material=spray.test(name)?light.spray:['terrain','valley'].includes(name)?light.earth:light.normal;
+            const mesh=new T.Mesh(g,material);
+            this.root.add(mesh);
+            mesh.name=name+(part.tile?' '+part.tile:'');
+            this.index.set(mesh.name,mesh);
+            if(spray.test(name)) {
+                mesh.position.set(-38,81,-5.02);
+                this.moves.push(mesh);mesh.renderOrder=6;
+            } else if(name.startsWith('Arm ')){
+                const pivot=plan.booms.find(p=>'Arm '+p.name===name);
+                mesh.position.fromArray(pivot.pivot);
+                mesh.rotation.order='ZYX';
+                mesh.rotation.z=pivot.heading;
+                this.actors.push(mesh);
+            } else {
+                const s=g.boundingSphere;
+                const sphere=new T.Sphere(new T.Vector3(s.center.x,s.center.z,-s.center.y),s.radius);
+                this.terrain.push({name,mesh,sphere,office:name.startsWith('office')});
+                mesh.frustumCulled=false;
+                mesh.matrixAutoUpdate=false;
+            }
+        }
+        this.booms=plan.booms.map(b=>this.index.get('Arm '+b.name));
+        this.prepareInstances(poses);
+        const source=this.library.get('Saloon-00');
+        for(let j=0;j<2;j++){
+            // Draw ranges of moving vehicles are independent of parked cars.
+            const g=new T.BufferGeometry();
+            g.setAttribute('position',source.getAttribute('position'));
+            g.setAttribute('stamp',source.getAttribute('stamp'));
+            g.setAttribute('normal',source.getAttribute('normal'));
+            g.boundingSphere=source.boundingSphere;
+            const car=new T.Mesh(g,light.cars[j]);
+            car.name='On the road '+(j+1);
+            this.root.add(car);
+            this.vehicles.push(car);
+        }
+        this.dynamic=new Set([...this.moves,...this.vehicles,...this.actors]);
+        this.poses=[];
+        light.addLights(this.tables.lamps);
+        this.root.updateMatrixWorld(true);
+    }
+
+    // Rooms, roads and gardens are tiled already. Partition individual trees
+    // and furniture separately so an orbit doesn't revisit the whole valley.
+    prepareInstances(poses) {
+        const frame=new T.Object3D(),cells=new Map(),counts=new Map();
+        for(const [key,table] of poses){
+            const tree=key.startsWith('canopy-'),mid=key.startsWith('cluster-');
+            const far=key.startsWith('far-');
+            const car=vehicle.test(key),hedge=key.startsWith('hedge-');
+            const brush=key.startsWith('thicket-'),reed=key.startsWith('reed-');
+            const id=key.slice(-2);
+            const next=null,low=tree||mid?'far-'+id:null;
+            const sqr=far?217:mid?92:48;
+            const t=table.values;
+            const role=tree?1:mid?2:far?3:car?4:brush?5:hedge?6:reed?7:8;
+            const span=this.library.get(low||key).boundingSphere;
+            for(const name of [key,next,low]){
+                if(name)counts.set(name,(counts.get(name)||0)+table.rows);
+            }
+            const matrices=new Float32Array(table.rows*16);
+            for(let j=0;j<table.rows;j++){
+                const i=j*9;
+                const x=t[i],y=t[i+1],z=t[i+2];
+                const v=Math.floor(x/sqr),w=Math.floor(y/sqr);
+                const index=sqr+'/'+v+'/'+w;
+                if(!cells.has(index)){
+                    const sphere=new T.Sphere(new T.Vector3((v+.5)*sqr,0,-(w+.5)*sqr),sqr*.735+(far?98:25));
+                    cells.set(index,{sphere,items:[]});
+                }
+                frame.position.set(x,y,z);
+                frame.rotation.set(t[i+3],t[i+4],t[i+5],'ZYX');
+                frame.scale.set(t[i+6],t[i+7],t[i+8]);
+                frame.updateMatrix();
+                frame.matrix.toArray(matrices,j*16);
+                const centre=span.center.clone().applyMatrix4(frame.matrix);
+                const sphere=new T.Sphere(new T.Vector3(centre.x,centre.z,-centre.y),
+                    span.radius*Math.max(t[i+6],t[i+7],t[i+8])+.45);
+                cells.get(index).items.push({role,name:key,next,low,sphere,
+                    data:matrices.subarray(j*16,j*16+16),seed:(x*27.497+y*91.111)%1});
+            }
+        }
+        this.cells=Array.from(cells.values());
+        const lookup=new Map();
+        for(const [key,count] of counts) {
+            const g=this.library.get(key);
+            if(!g)throw new Error('Missing prototype '+key);
+            if(key.startsWith('cluster-'))continue;
+            const plant=/^(canopy|thicket|hedge|reed)-/.test(key);
+            const mat=key.startsWith('far-')?this.light.crown:plant?this.light.plant:this.light.normal;
+            const batch=new T.InstancedMesh(g,mat,count);
+            batch.name=key;
+            batch.count=0;batch.frustumCulled=false;batch.visible=false;
+            batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+            batch.matrixAutoUpdate=false;
+            this.root.add(batch);
+            this.batches.push(batch);
+            lookup.set(key,batch);
+        }
+        for(const cell of this.cells)for(const item of cell.items){
+            item.high=lookup.get(item.name);
+            item.mid=lookup.get(item.next);
+            item.far=lookup.get(item.low);
+        }
+    }
+
+    setMotion(clock,mode,weather,second=true) {
+        for(const mesh of this.moves){
+            const [turn,r,h]=fountain(mesh.name,clock);
+            mesh.rotation.z=turn;mesh.scale.set(r,r,h);
+        }
+        const cars=traffic(this.tables,clock,mode,weather,second);
+        this.poses=cars.vehicles;
+        for(let i=0;i<2;++i) {
+            const arm=this.booms[i];
+            arm.rotation.x=this.plan.booms[i].angle*cars.arms[i];
+            const p=this.poses[i];
+            const mesh=this.vehicles[i];
+            mesh.visible=!!p;
+            if(p){
+                mesh.position.fromArray(p);
+                mesh.rotation.set(p[3],p[4],p[5],'ZYX');
+            }
+        }
+        this.light.move(clock,cars);
+    }
+    layout(camera,weather,pass='main',fast=false) {
+        const probe=pass==='probe',depth=pass==='shadow',main=pass==='main';
+        const lite=this.tier===0;
+        const cost=main?this.tier:0;
+        const eye=depth?new T.Vector3(-10,0,-21):camera.position;
+        for(const car of this.vehicles)car.visible=main&&!!this.poses[this.vehicles.indexOf(car)];
+        for(const arm of this.actors)arm.visible=main;
+        for(const m of this.moves)m.visible=main&&eye.distanceToSquared(WATER)<360*360;
+        if(main && this.last===pass && this.fast===fast && this.hasTraffic===weather.traffic &&
+            this.lastCamera.equals(camera.matrixWorld) && this.lastProjection.equals(camera.projectionMatrix))return;
+        this.last=pass;
+        if(main){
+            this.lastCamera=camera.matrixWorld.clone();
+            this.lastProjection=camera.projectionMatrix.clone();
+            this.fast=fast;this.hasTraffic=weather.traffic;
+        }
+        const field=this.frustum;
+        if(!probe)field.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+        for(const obj of this.terrain) {
+            const {sphere,name,mesh,office}=obj;
+            mesh.visible=false;
+            if(!probe && !field.intersectsSphere(sphere))continue;
+            const dst=eye.distanceTo(sphere.center);
+            const margin=Math.max(0,dst-sphere.radius);
+            if(depth && (['city','valley','terrain'].includes(name) || margin>324))continue;
+            if(probe && (margin>487 || name==='city'))continue;
+            if(!main && !depth && !probe && margin>799)continue;
+            if(name==='city'&& margin>(lite?1320:cost===2?4100:2780))continue;
+            if(name==='neighbours'&& margin>1480)continue;
+            if(name==='gate'&& margin>(lite?226:450))continue;
+            if(name==='gateway' && margin>(lite?125:284))continue;
+            mesh.visible=true;
+            let level=0;
+            if(main){
+                if(office)level=dst<(lite?86:135)?2:dst<(lite?177:376)?1:0;
+                else if(['court','lake','trees','gateway'].includes(name))
+                    level=margin<(lite?32:98)?2:margin<(lite?113:219)?1:0;
+                else if(name==='neighbours')level=dst<135?1:0;
+                if(lite && fast && margin>22)level=0;
+            }
+            if(office && (lite?margin>(fast?36:114):margin>470))level=3;
+            if(lite){
+                if((name==='gate'||name==='gateway') && margin>65)level=3;
+                if((name==='court'||name==='lake') && margin>(fast?44:142))level=3;
+                if(name==='neighbours' && margin>45)level=3;
+                if(name==='city' && margin>(fast?650:1150))mesh.visible=false;
+                if(eye.y<7 && margin>665 && name!=='valley')mesh.visible=false;
+            }
+            countFor(mesh,level);
+        }
+        for(const b of this.batches){b.count=0;b.userData.min=Infinity;}
+        const near=main?(lite?(fast?0:31):cost===2?87:59):depth&&!lite?41:0;
+
+        const far=main?(lite?1050:cost===2?2670:1650):depth?333:532;
+        const shrub=main?(lite?(fast?48:87):cost===2?247:156):depth?230:73;
+        const cars=main?(lite?(fast?136:244):cost===2?515:350):depth?282:244;
+        const highest=Math.max(far,461);
+        const origin=eye;
+        for(const c of this.cells){
+            if(!probe && !field.intersectsSphere(c.sphere))continue;
+            if(c.sphere.distanceToPoint(origin)>highest)continue;
+            for(const item of c.items) {
+                if(!probe && !field.intersectsSphere(item.sphere))continue;
+                const distance=item.sphere.center.distanceTo(origin),seed=Math.abs(item.seed);
+                let batch=item.high;
+                switch(item.role){
+                    case 1:
+                    case 2:
+                        if(distance>far)continue;
+                        if(item.role===2||distance>near*(.91+.19*seed))batch=item.far;
+                        break;
+                    case 3:
+                        if(distance>far)continue;
+                        break;
+                    case 4:
+                        if(distance>cars || (!weather.traffic&&seed>.075) || (lite&&fast&&distance>138&&seed>.54))continue;
+                        break;
+                    case 5:
+                        if(distance>Math.min(96,shrub*1.1) || distance>35 && seed>(lite?.09:.185) || lite && seed>(fast?.035:.12))continue;
+                        break;
+                    case 6:
+                        if(distance>shrub || (distance>near && seed>(lite?.33:.73)))continue;
+                        break;
+                    case 7:
+                        if(distance>shrub*.91)continue;
+                        break;
+                    case 8:
+                        if(distance>(lite?209:465))continue;
+                        break;
+                }
+                batch.instanceMatrix.array.set(item.data,16*batch.count++);
+                if(distance<batch.userData.min)batch.userData.min=distance;
+            }
+        }
+        for(const b of this.batches) {
+            b.visible=b.count>0;
+            if(!b.visible)continue;
+            const d=b.userData.min;
+            const coarse=(lite && fast && vehicle.test(b.name) && d>40);
+            countFor(b,coarse?3:!main||fast&&lite?0:d<(lite?27:67)?2:d<154?1:0);
+            b.instanceMatrix.clearUpdateRanges();
+            b.instanceMatrix.addUpdateRange(0,b.count*16);
+            b.instanceMatrix.needsUpdate=true;
+        }
+    }
+}
+const WATER=new T.Vector3(-38,-5,-81);

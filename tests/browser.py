@@ -1,0 +1,142 @@
+"""Browser smoke test for the public Pages files. No server dependencies.
+
+    python tests/browser.py
+    python tests/browser.py --url https://tvpastra.guygregory.com/ --loop
+
+The optional loop test checks one cycle of the running viewer, with audio.
+It does not generate a video or invoke Blender.
+"""
+import argparse
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import shutil
+import threading
+from playwright.sync_api import sync_playwright,expect
+
+ROOT=Path(__file__).resolve().parents[1]
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+
+@contextmanager
+def server(url):
+    if url:
+        yield url.rstrip('/')+'/'
+        return
+    with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT/'docs'))) as http:
+        threading.Thread(target=http.serve_forever,daemon=True).start()
+        try:yield 'http://127.0.0.1:%s/'%http.server_port
+        finally:http.shutdown()
+
+def main():
+    args=argparse.ArgumentParser(description=__doc__)
+    args.add_argument('--url')
+    args.add_argument('--loop',action='store_true')
+    args.add_argument('--graphics',choices=['high','balanced','portable'],default='portable')
+    options=args.parse_args()
+    with server(options.url) as url,sync_playwright() as driver:
+        errors=[]
+        browser=driver.chromium.launch(headless=True,executable_path=shutil.which('chromium'),
+            args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-timer-throttling'])
+        page=browser.new_page(viewport=dict(width=1050,height=720),reduced_motion='reduce')
+        page.on('pageerror',lambda error:errors.append(str(error)))
+        page.on('response',lambda r:errors.append(str(r.status)+' '+r.url)
+                if not r.ok and r.url.startswith(url) and not 300<=r.status<400 else None)
+        page.set_default_timeout(60000)
+        # Observe Web Audio through the public browser API. The viewer
+        # should make a single gapless source per play, after a user gesture.
+        page.add_init_script("""{
+            const original=AudioBufferSourceNode.prototype.start;
+            window.music=[];
+            AudioBufferSourceNode.prototype.start=function(...args) {
+                window.music.push(this);
+                return original.apply(this,args);
+            };
+        }""")
+        target=url+'?graphics='+options.graphics
+        page.goto(target)
+        get=page.locator
+        click=lambda s:get(s).click()
+        expect(get('#start')).to_be_visible(timeout=60000)
+        expect(get('#explore')).to_contain_text('Explore in 3D')
+        assert page.evaluate('music.length')==0
+        assert page.evaluate("document.querySelectorAll('[id]').length === new Set(Array.from(document.querySelectorAll('[id]'),el=>el.id)).size")
+        click('#explore')
+        expect(get('[data-view="0"]')).to_have_attribute('aria-pressed','true')
+        for i in range(1,6):
+            click(f'[data-view="{i}"]')
+            expect(get(f'[data-view="{i}"]')).to_have_attribute('aria-pressed','true')
+            assert page.url.endswith(f'#building-{i}')
+        click('#overview')
+        expect(get('[data-view][aria-pressed=true]')).to_have_count(0)
+        click('#gate')
+        expect(get('#gatePanel')).to_be_visible()
+        click('#reverse')
+        expect(get('#gateName')).to_have_text('From the approach')
+        click('#reverse')
+        expect(get('#gateName')).to_have_text('From the woodland')
+        click('#closeGate')
+        page.keyboard.press('Home')
+        click('#mode')
+        click('[data-light=night]')
+        expect(get('#mode')).to_have_attribute('data-setting','night')
+        click('#cinematic')
+        expect(get('#cinematic')).to_have_attribute('aria-pressed','true')
+        page.wait_for_function('music.length===1 && music[0].context.state==="running"')
+        assert page.evaluate('music[0].loop')
+        info=page.evaluate('''()=>{const n=music[0]; return {
+            period:n.loopEnd/n.playbackRate.value,t:n.context.currentTime,channels:n.buffer.numberOfChannels
+        }}''')
+        assert abs(info['period']-45)<.01 and info['channels']==2
+        if options.loop:
+            page.wait_for_function('t=>music[0].context.currentTime>t+45.4',arg=info['t'],timeout=95000)
+            assert page.evaluate('music.length===1')
+            width=page.locator('#filmLine b').evaluate('e=>new DOMMatrix(getComputedStyle(e).transform).a')
+            assert 0<=width<.35,width
+            print('Passed a complete camera and audio loop',flush=True)
+        page.keyboard.press('m')
+        expect(get('#sound')).to_have_attribute('aria-label','Play music (M)')
+        page.mouse.click(360,280)
+        expect(get('#mode')).to_have_attribute('data-setting','night')
+        expect(get('#cinematic')).to_have_attribute('aria-pressed','false')
+        click('#orbit')
+        expect(get('#orbit')).to_have_attribute('aria-pressed','true')
+        page.mouse.wheel(0,130)
+        expect(get('#orbit')).to_have_attribute('aria-pressed','false')
+        page.keyboard.press('o')
+        page.mouse.move(360,280)
+        page.mouse.wheel(0,-130)
+        expect(get('#orbit')).to_have_attribute('aria-pressed','false')
+        page.keyboard.press('g')
+        expect(get('#mode')).to_have_attribute('data-setting','day')
+        page.keyboard.press('Escape')
+        expect(get('#mode')).to_have_attribute('data-setting','night')
+        with page.expect_download() as picture:click('#photo')
+        assert picture.value.suggested_filename.endswith('.png')
+        assert picture.value.path().stat().st_size>15000
+        print('Desktop, audio, preset, weather, camera and snapshot checks passed',flush=True)
+        page.set_viewport_size(dict(width=390,height=844))
+        page.goto(target+'&weather=mist#lodge')
+        expect(get('#gateName')).to_have_text('From the approach',timeout=60000)
+        expect(get('#mode')).to_have_attribute('data-setting','mist')
+        for width,height in [(390,844),(320,568),(844,390)]:
+            page.set_viewport_size(dict(width=width,height=height))
+            for button in ['#reverse','#closeGate','#cinematic','#photo']:
+                box=get(button).bounding_box()
+                assert box and box['x']>=0 and box['x']+box['width']<=width+1
+        page.keyboard.press('Escape')
+        click('#title')
+        assert page.evaluate('music.length')==0
+        # Simulate a device with neither WebGL nor a gzip stream decoder.
+        page.add_init_script("Object.defineProperty(window,'DecompressionStream',{value:undefined})")
+        page.goto(target)
+        expect(get('#explore')).to_contain_text('Still views',timeout=30000)
+        click('#explore')
+        expect(get('#fallback')).to_be_visible()
+        page.keyboard.press('6')
+        expect(get('#poster')).to_have_attribute('src','./assets/view6.webp')
+        assert not errors,errors
+        print('Narrow layouts, hash links and fallback passed',flush=True)
+        browser.close()
+if __name__=='__main__':main()

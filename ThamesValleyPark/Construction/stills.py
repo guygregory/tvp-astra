@@ -15,5 +15,10 @@ def thumbnails(directory):
                 card=ImageOps.fit(im,(1200,630),method=Image.Resampling.LANCZOS)
                 card.save(output/'reading.jpg',quality=91,progressive=True,optimize=True)
             print(i,im.size,flush=True)
+    if (directory/'view7.png').is_file():
+        with Image.open(directory/'view7.png') as overview:
+            im=overview.convert('RGB')
+            im.thumbnail((1560,925),Image.Resampling.LANCZOS)
+            im.save(output/'overview.webp',method=6,quality=87)
 if __name__=='__main__':
     thumbnails(Path(sys.argv[1] if len(sys.argv)>1 else '../Renders/Bookmarks'))

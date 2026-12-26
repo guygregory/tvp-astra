@@ -1,0 +1,172 @@
+import { PerspectiveCamera, OrbitControls, Vector3, Spherical, MathUtils } from './vendor/engine.js';
+import { angle, blend, clamp, ease, edgeDistance, filmFrame, terrain, toWeb } from './motion.js';
+
+const fromSite=point=>new Vector3(...toWeb(point));
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const polar=(eye,aim)=>new Spherical().setFromVector3(eye.clone().sub(aim));
+export class Navigation {
+    constructor(canvas, plan, world, ask, manual) {
+        this.plan=plan;
+        this.world=world;
+        this.ask=ask;
+        this.camera=new PerspectiveCamera(48,1,.114,9400);
+        this.lens=32;
+        this.controls=new OrbitControls(this.camera,canvas);
+        Object.assign(this.controls,{
+            enabled:false,minDistance:2.2,maxDistance:3150,
+            minPolarAngle:.028,maxPolarAngle:2.08,
+            zoomSpeed:1.15,rotateSpeed:.54,panSpeed:.772,
+            screenSpacePanning:true
+        });
+        this.aim=this.controls.target;
+        this.controls.addEventListener('start',()=>{manual();this.moving=true;});
+        this.controls.addEventListener('end',()=>{this.moving=false;ask();});
+        this.controls.addEventListener('change',()=>{
+            if(this.driving)return;
+            this.constrain();
+            ask();
+        });
+        this.resize(canvas.clientWidth,canvas.clientHeight);
+        this.place(plan.views[0][2]);
+    }
+    get position(){return this.camera.position;}
+    get heading(){
+        return Math.atan2(this.position.x-this.aim.x,this.position.z-this.aim.z);
+    }
+    resize(w,h) {
+        this.camera.aspect=Math.max(.28,w/Math.max(1,h));
+        this.focus(this.lens);
+    }
+    focus(lens) {
+        this.lens=lens;
+        const a=this.camera.aspect;
+        // Blender's 36 mm sensor is horizontal. On a phone, back the
+        // sensor off a little to keep the whole frontage in the frame.
+        const gate=36/Math.max(1.32,Math.min(2.12,a));
+        let fov=2*Math.atan(gate/(2*lens));
+        if(a<1.32)fov*=1+.58*clamp(1.32-a);
+        this.camera.fov=Math.min(94,MathUtils.radToDeg(fov));
+        this.camera.updateProjectionMatrix();
+    }
+    place([eye,target,lens]) {
+        this.position.copy(fromSite(eye));
+        this.aim.copy(fromSite(target));
+        this.focus(lens);
+        // Keep the sign visible on a portrait device. On a narrow frame,
+        // the horizontal centre of the original photograph clips its left edge.
+        if(this.camera.aspect<1.16 && eye[0]<-201 && eye[1]<-40 && eye[2]<1){
+            this.aim.x=blend(this.aim.x,-189.62,clamp((1.16-this.camera.aspect)*1.82));
+            this.aim.z=blend(this.aim.z,37.45,clamp((1.16-this.camera.aspect)*1.82));
+            this.aim.y=blend(this.aim.y,-2.61,clamp((1.16-this.camera.aspect)*1.82));
+        }
+        const gate=this.plan.gate.findIndex(view=>view[0]===eye);
+        if(gate>=0 && this.camera.aspect<1.13){
+            // A tall phone crops off the exit lane in the original wide shot.
+            // Reframe about the actual lodge without moving the camera.
+            const amount=clamp((1.13-this.camera.aspect)*1.94);
+            if(gate===1){
+                this.aim.x=blend(this.aim.x,-121.02,amount);
+                this.aim.z=blend(this.aim.z,63.77,amount);
+            }
+            this.focus(lens*(1-amount*(gate===1?.19:.125)));
+        }
+        this.camera.lookAt(this.aim);
+        this.ask();
+    }
+    floor(pos){return terrain(this.world.ground,pos.x,-pos.z);}
+    constrain() {
+        const p=this.position,a=this.aim;
+        a.x=clamp(a.x,-4050,816);a.z=clamp(a.z,-2100,942);
+        a.y=clamp(a.y,this.floor(a)+.03,143);
+        let y=this.floor(p)+.73;
+        if(p.y<27 && Math.abs(p.x)<192 && Math.abs(p.z)<193) {
+            for(const poly of this.plan.buildings){
+                const d=edgeDistance(poly,p.x,-p.z);
+                if(d<5)y=Math.max(y,blend(y,22.8,ease(1-d/5)));
+            }
+        }
+        p.y=clamp(p.y,y,2170);
+        if(p.distanceToSquared(a)>.0001)this.camera.lookAt(a);
+    }
+    stop(){
+        this.flight=null;
+        this.orbit=null;
+        this.moving=false;
+        this.ask();
+    }
+    go(view,jump=false) {
+        this.stop();
+        if(jump || reduce()){this.place(view);return;}
+        const start=this.position.clone(), current=this.aim.clone(), lens=this.lens;
+        this.place(view);
+        const end=this.position.clone(),dest=this.aim.clone(), len=this.lens;
+        const dist=start.distanceTo(end);
+        if(dist<.05 && current.distanceTo(dest)<.1)return;
+        const a=polar(start,current), b=polar(end,dest);
+        this.position.copy(start);this.aim.copy(current);this.focus(lens);
+        this.camera.lookAt(current);
+        this.flight={
+            a,b,current,dest,lens,len,start:performance.now(),
+            duration:clamp(685+5.65*dist,680,2020),
+            lift:clamp(current.distanceTo(dest)*.385,0,139)
+        };
+        this.ask();
+    }
+    lookNorth() {
+        const p=polar(this.position,this.aim);
+        p.theta=0;
+        this.position.setFromSpherical(p).add(this.aim);
+        this.constrain();
+        this.ask();
+    }
+    zoom(factor) {
+        const c=this.controls,r=this.position.distanceTo(this.aim);
+        this.position.sub(this.aim).setLength(clamp(r*factor,c.minDistance,c.maxDistance)).add(this.aim);
+        this.constrain();
+        this.ask();
+    }
+    rotate(x,y){
+        if(x)this.controls.rotateLeft(x);
+        if(y)this.controls.rotateUp(y);
+        this.ask();
+    }
+    auto(){
+        this.stop();
+        const p=polar(this.position,this.aim);
+        this.orbit={a:p,t:0,raise:Math.min(p.phi,1.26),radius:Math.max(17,p.radius)};
+        this.ask();
+    }
+    update(dt,seconds) {
+        this.driving=true;
+        try {
+            if(seconds!==null){
+                this.place(filmFrame(this.plan.film,seconds));
+                return;
+            }
+            const f=this.flight;
+            if(f){
+                const k=ease((performance.now()-f.start)/f.duration);
+                const lift=f.lift*Math.sin(Math.PI*k)**1.55;
+                this.aim.lerpVectors(f.current,f.dest,k);
+                this.position.setFromSphericalCoords(
+                    blend(f.a.radius,f.b.radius,k),blend(f.a.phi,f.b.phi,k),
+                    f.a.theta+k*angle(f.b.theta-f.a.theta)
+                ).add(this.aim);
+                this.position.y+=lift;
+                this.focus(blend(f.lens,f.len,k));
+                if(k===1)this.flight=null;
+                this.constrain();
+            } else if(this.orbit){
+                const o=this.orbit;
+                o.t+=dt;
+                const k=ease(o.t/3.5);
+                this.position.setFromSphericalCoords(
+                    blend(o.a.radius,o.radius,k),blend(o.a.phi,o.raise,k),o.a.theta+.102*o.t
+                ).add(this.aim);
+                this.constrain();
+            }
+        } finally {
+            this.driving=false;
+        }
+    }
+}

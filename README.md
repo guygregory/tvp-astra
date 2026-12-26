@@ -1,1 +1,70 @@
-# tvp-astra
+# Thames Valley Park, Reading
+
+[**Explore in 3D**](https://tvpastra.guygregory.com/) · [**Download the Blender model**](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Thames_Valley_Park.blend) · [**Read the site study**](ThamesValleyPark/References/Site_study.pdf)
+
+An independent exterior study of the five buildings around the lake at Thames Valley Park. The model follows the approach from the western roundabout to Building 1, Microsoft’s UK headquarters. At the other end of the crescent, Building 5 has a glazed atrium, a planted entrance canopy, projecting sunshades and a pattern of small metallic tiles.
+
+[![The five offices, paths and lake in the Thames Valley](docs/assets/overview.webp)](https://tvpastra.guygregory.com/#campus)
+
+## Visit the campus
+
+Choose **Play cinematic** for a 45-second, nine-shot loop. The film uses fixed summer light. *Thames Reach*, an original instrumental made with ElevenLabs, starts with the tour. The camera and the score share a clock. Click or touch the scene to take control, or press Escape. Your previous lighting returns.
+
+Choose **Explore in 3D** to start beside the Microsoft sign. Drag to orbit, right-drag to pan and scroll to zoom. On a touch screen, drag with one finger, slide with two or pinch. The camera button saves a clean image without the controls.
+
+| Key | View |
+| --- | --- |
+| 1 | [Entrance sign and roundabout](https://tvpastra.guygregory.com/#entrance) |
+| 2 | [Building 1 and the main entrance](https://tvpastra.guygregory.com/#building-1) |
+| 3 | [Building 2 and its curved atrium](https://tvpastra.guygregory.com/#building-2) |
+| 4 | [Building 3 at the centre of the crescent](https://tvpastra.guygregory.com/#building-3) |
+| 5 | [Building 4 and the link](https://tvpastra.guygregory.com/#building-4) |
+| 6 | [Building 5 and the garden canopy](https://tvpastra.guygregory.com/#building-5) |
+
+**0** shows the whole campus. **G** opens the [two-lane barrier demonstration](https://tvpastra.guygregory.com/#barriers). Choose **Change view** to see the [approach in winter mist](https://tvpastra.guygregory.com/?weather=mist#lodge) or look across from [the woodland](https://tvpastra.guygregory.com/#woodland). Each car stops and waits for its own arm. The arm closes after the rear bumper clears the lane. This short demonstration repeats and defaults to daylight after dark.
+
+**C** starts or stops Cinematic. **O** toggles Auto orbit. **M** mutes the music. **H** hides or restores the controls. **Home** returns to the entrance. The arrow keys orbit, and **+** and **−** zoom. Select the title to return to the opening screen.
+
+## Light, trees and traffic
+
+The lighting menu offers daylight, golden hour, night, rain, winter mist and snow. [Live in Reading](https://tvpastra.guygregory.com/?weather=live#building-1) follows the local clock, sun position and season. It uses [Open-Meteo](https://open-meteo.com/) for current conditions at the campus. It never needs the visitor’s location. The browser keeps recent reports for short outages. If the service is unavailable the sun still follows local time and the menu reports the weather status.
+
+During daylight one or two cars move through the grounds. After sunset the roads are quiet. Headlights respond to low sun and poor visibility. Street lamps, illuminated windows and reflections change with the light. Traffic is simulated. There is no live vehicle feed.
+
+## Open in Blender
+
+The [packed master](ThamesValleyPark/Thames_Valley_Park.blend) was made with Blender 4.5 LTS. It contains the textures, lighting environment and stereo score. A direct download should be about 97 MB. To clone the repository with the master and HDR files, install [Git LFS](https://git-lfs.com/) and run
+
+```sh
+git lfs install
+git clone https://github.com/guygregory/tvp-astra.git
+cd tvp-astra
+git lfs pull
+```
+
+Read the opening notes in Blender’s Text Editor. Collection 00 holds the cameras and lighting. Collections 01–05 hold the office envelopes. Collection 16 contains the lodge and two moving arms. Collection 17 contains the entrance sign, rail, kerbs and planting. Collection 99 supplies the linked mesh library. **Summer foliage** in Scene custom properties selects full or bare deciduous trees.
+
+The timeline covers frames 1–1080 at 24 fps. The matching frame at 1081 is a handle. Camera markers carry the cut. Scrub the timeline to inspect the animation. The website runs its own real-time version and needs no video file.
+
+## Run the website locally
+
+The complete GitHub Pages site lives in [docs](docs). From the repository root run
+
+```sh
+python -m http.server 8080 --directory docs --bind 127.0.0.1
+```
+
+Open [localhost:8080](http://127.0.0.1:8080/). Use HTTP so that the browser can load its modules, workers and geometry bundles. No build or API key is needed. The normal renderer is Three.js with WebGL 2. The viewer also includes a small WebAssembly software renderer and six pre-rendered stills for less capable browsers.
+
+See the [construction and testing notes](ThamesValleyPark/Construction/README.md) for rebuilding the model, preparing web assets and verifying the gate motion.
+
+## Sources and scope
+
+- [Site study](ThamesValleyPark/References/Site_study.pdf) and [reference register](ThamesValleyPark/References/Sources.csv) with planning drawings, photographs and survey sources. Individual elevations, finishes, planting and circulation are interpretations. The study covers exteriors only. Its dimensions should not be used for survey work, navigation or engineering.
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See the [derived database and coordinate notes](ThamesValleyPark/Construction/Data/README.md).
+- Contains Environment Agency information © Environment Agency and/or database right under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+- [Poly Haven material and sky credits](ThamesValleyPark/References/Materials.csv), CC0. [Three.js licence](docs/vendor/three-LICENSE.txt).
+- [Original score](docs/assets/thames-reach.mp3) and [stereo master](ThamesValleyPark/Assets/Audio/Thames-Reach.wav). The web track uses the same 45-second edit as the packed scene.
+- Microsoft and its logo are trademarks of the Microsoft group of companies. Fonts and source brand documents are excluded. The title is finished artwork. Browser controls use locally installed Segoe faces when available.
+
+An independent visualisation by [Guy Gregory](https://github.com/guygregory). This is not a Microsoft publication.
