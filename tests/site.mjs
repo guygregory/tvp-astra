@@ -264,6 +264,29 @@ test('the fountain rises, falls and loops on the same clock in both renderers',(
         assert.deepEqual(water.position,frame);
     }
 });
+test('the roundabout sign stands on the same lawn as the lakeside trees',()=>{
+    let lawn=0,verge=0;
+    for(const mesh of geometry.filter(m=>m.name==='terrain')){
+        const {coords:[xs,ys],index}=meshData(mesh);
+        for(let i=0;i<mesh.faces;i++){
+            const a=index[3*i],b=index[3*i+1],c=index[3*i+2];
+            const x=(xs[a]+xs[b]+xs[c])/(3*mesh.unit);
+            const y=(ys[a]+ys[b]+ys[c])/(3*mesh.unit);
+            // Sample the approach through the trees, behind SG-1 and along the rail.
+            if((x>-214 && x<-170 && y>-24 && y<-4) ||
+               (x>-201 && x<-176 && y>-38 && y<-18) ||
+               (x>-191 && x<-177 && y>-41 && y<-38)){
+                assert.equal(project.materials[mesh.palette[i]][0],'Lawn');
+                lawn++;
+            }
+            if(x>-220 && x<-180 && y>-50 && y<-49.6){
+                assert.equal(project.materials[mesh.palette[i]][0],'Grass');
+                verge++;
+            }
+        }
+    }
+    assert.ok(lawn>150 && verge>5);
+});
 test('the raised kerb below the sign follows a continuous curve',()=>{
     const d=geometry.find(m=>m.name==='gateway');
     const {coords:[xs,ys],index}=meshData(d);

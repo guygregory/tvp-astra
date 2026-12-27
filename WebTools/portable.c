@@ -19,7 +19,7 @@ typedef struct {
     V sun, light, sky, mist;
     float power, solar, day, cloud, sunset, leaf, autumn, snow;
     float fog, wet, lamps, beam, park, t, liftA, liftB;
-    float sandId, plinthId, panelId, atriumId;
+    float plinthId, panelId, atriumId;
     Car cars[2];
     float railingId;
     Office offices[5];
@@ -357,7 +357,6 @@ static inline V shade(V p,V ray,float distance,Pixel cell){
             n=V3(.04f,.91f,.04f);
         }else base=times(base,.63f+.43f*pick);
     }else if(kind==GRASS){
-        if(id==(int)s->sandId)base=lerp(V3(.174f,.255f,.083f),base,s->leaf);
         base=lerp(base,V3(.17f,.194f,.11f),.3f*(1.f-s->leaf));
     }
     if(mat.tile>.1f && distance<271.f){

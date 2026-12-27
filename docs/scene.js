@@ -12,7 +12,7 @@ function performanceTier(gl){
     return 2;
 }
 export async function manifest(){
-    const r=await fetch('./assets/campus.json?v=6');
+    const r=await fetch('./assets/campus.json?v=7');
     if(!r.ok)throw new Error('Campus plan unavailable');
     return r.json();
 }

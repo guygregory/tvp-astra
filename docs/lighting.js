@@ -63,7 +63,7 @@ export class Lighting {
             mirrorSpace:uniform(new T.Matrix4()),useMirror:uniform(0),capturing:uniform(0),
             carA:uniform(new T.Vector4()),carB:uniform(new T.Vector4()),axle:uniform(new T.Vector2()),
             brake:uniform(new T.Vector2()),beams:uniform(0),arm:uniform(new T.Vector2()),parked:uniform(1),
-            sandId:uniform(id('Sun-dried grass')),columnId:uniform(id('Road light')),pondId:uniform(id('Pond')),
+            columnId:uniform(id('Road light')),pondId:uniform(id('Pond')),
             railingId:uniform(id('Balustrade')),glassId:uniform(id('Atrium')),timberId:uniform(id('Weathered oak')),
             plinthId:uniform(id('Satin plinth')),panelId:uniform(id('Monument panel')),
             screen:uniform(768)

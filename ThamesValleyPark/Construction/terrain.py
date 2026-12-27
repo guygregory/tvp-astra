@@ -54,6 +54,13 @@ def triangulation(domain,material,step,spacing):
     idx=np.full(len(t),codes['Grass' if step<5 else 'Distant green'],np.uint16)
     for k,g in reversed(list(material.items())):
         if g.is_empty:continue
+        if k=='Entrance verge':
+            # Extend the lakeside lawn to the kerb. Across the road the verge
+            # and island use the same grass as the rest of the roadside.
+            for part in polys(g):
+                turf='Lawn' if part.intersects(material['Lawn']) else 'Grass'
+                idx[shapely.contains_xy(part,X,Y)]=codes[turf]
+            continue
         shapely.prepare(g)
         idx[shapely.contains_xy(g,X,Y)]=codes[k]
     x,y=v.T
@@ -83,7 +90,7 @@ def close():
     np.savez(WORK/'site'/'ground.npz',v=v,t=t,m=idx)
     p=Pack('terrain','10 | Campus ground')
     waterflag=np.isin(idx,[codes['Pond'],codes['Thames']])
-    green=np.isin(idx,[codes[k] for k in ['Grass','Lawn','Greensward','Orchard','Planting bed','Sun-dried grass']])
+    green=np.isin(idx,[codes[k] for k in ['Grass','Lawn','Greensward','Orchard','Planting bed']])
     near=(np.abs(np.mean(v[t,0],axis=1))<210)&(np.abs(np.mean(v[t,1],axis=1))<215)
     for group,test in [('Verge and slopes',green),('Paving and roads',~green&~waterflag)]:
         portion(p.part('Campus / '+group),v,t,idx,test&near)

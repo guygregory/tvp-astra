@@ -55,7 +55,9 @@ The build writes intermediate meshes to `.work`. Run the steps in order after a 
 | `views.py`, `animate.py` | Six bookmarks, overview, lodge cameras, nine paired camera moves and synchronised audio |
 | `stage.py`, `finishes_blender.py` | Native collections, Geometry Nodes, linked objects, lighting, shaders and packing |
 
-The opening rise follows the entrance sign for five seconds. The kerb, road markings and timber rail share the curve defined by `sign_bend` in `campus.py`. The next shot shows all five buildings. It picks up the camera position and speed of the closing lake shot. In these two aerial views, the `filmGrove` mesh screens the two empty car parks beyond Building 5. The viewer hides this mesh in Explore.
+The opening rise follows the entrance sign for five seconds. The kerb, road markings and timber rail share the curve defined by `sign_bend` in `campus.py`. The lawn extends from the lake to the kerb below the sign. The opposite verge and traffic island share the roadside grass. The entrance outline constrains the terrain heights and has no separate grass finish.
+
+The next shot shows all five buildings. It picks up the camera position and speed of the closing lake shot. In these two aerial views, the `filmGrove` mesh screens the two empty car parks beyond Building 5. The viewer hides this mesh in Explore.
 
 Each set of nine yellow bars follows the road surface and meets the inner yellow line on either side. The last set splits around the traffic island. The parking pass preserves all 241 occupied bays and varies both the vehicle shape and paint within six metres, including across adjacent decks.
 

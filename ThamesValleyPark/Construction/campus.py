@@ -271,16 +271,16 @@ class Grounds:
         self.layer['Lawn'].append(water(146466735))
         self.layer['Planting bed'].append(self.pond.buffer(.631,quad_segs=2).difference(self.pond))
         self.layer['Pond'].append(self.pond)
-        # The grass between the roundabout and the lake entrance dries to
-        # straw in summer. The road has two short red anti-skid approaches.
-        patch=Polygon([(-225.,-52.),(-223.,-19.),(-214.,-2.),(-182.,-2.),(-160.,-17.),(-159.,-50.)])
-        self.layer['Sun-dried grass'].append(patch)
+        # Keep the entrance outline as a terrain constraint. Removing it changes
+        # the levels under the timber rail and the paint draped over the bend.
+        self.layer['Entrance verge'].append(Polygon([
+            (-225.,-52.),(-223.,-19.),(-214.,-2.),(-182.,-2.),(-160.,-17.),(-159.,-50.)]))
         self.layer['Shell red'].append(self.lanes.intersection(Polygon([
             (-199.1,-45.52),(-199.99,-39.9),(-214.72,-37.36),(-214.19,-48.02),(-199.1,-49.31)])))
     def trim(self):
         # Low to high priority. Partition at shared edges before triangulation.
         self.parts={}
-        order=['Orchard','Lawn','Sun-dried grass','Block','Bay pavers','Tarmac','Asphalt','Shell red','Road blocks','Kerb','Gravel','Concrete','Flag','Planting bed','Pond']
+        order=['Orchard','Lawn','Entrance verge','Block','Bay pavers','Tarmac','Asphalt','Shell red','Road blocks','Kerb','Gravel','Concrete','Flag','Planting bed','Pond']
         used=Polygon()
         for mat in reversed(order):
             shape=merge(self.layer[mat]).intersection(NEAR).buffer(0).simplify(.052)
