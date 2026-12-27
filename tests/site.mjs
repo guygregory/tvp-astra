@@ -6,6 +6,8 @@ import {gunzipSync} from 'node:zlib';
 import {DURATION,filmFrame,filmShot,aerialShot,traffic,pose,angle,edgeDistance,terrain,toWeb} from '../docs/motion.js';
 import {Navigation} from '../docs/navigation.js';
 import {Fountain} from '../docs/fountain.js';
+import {World} from '../docs/world.js';
+import {Lighting} from '../docs/lighting.js';
 import {offices} from '../docs/offices.js';
 import {Box3,Euler,Raycaster,Vector3} from '../docs/vendor/engine.js';
 import {atmosphere,sunshine,Weather} from '../docs/weather.js';
@@ -490,6 +492,71 @@ function navigation(){
     });
     return new Navigation(canvas,project,{},()=>{},()=>{});
 }
+test('each cut keeps one tree shape, branch count and reflection source throughout the move',()=>{
+    // Exercise the actual layout and reflected cameras without a GPU. Only
+    // the campus trees can switch between full branches and a flat crown.
+    const required=new Set([project.car.body,project.car.wheel,'Crown',...project.booms.map(b=>'Arm '+b.name)]);
+    const parts=geometry.filter(m=>required.has(m.name)||/^(canopy|far)-/.test(m.name)).map(m=>{
+        const {coords,index}=meshData(m);
+        const position=new Float32Array(index.length*3);
+        index.forEach((v,i)=>{for(let k=0;k<3;k++)position[3*i+k]=coords[k][v]/m.unit;});
+        return {...m,position,stamp:new Uint8Array(index.length*4)};
+    });
+    const trees=Object.values(data).filter(d=>d.name.startsWith('place/canopy-'));
+    const crowns=Object.values(data).filter(d=>d.name.startsWith('place/far-')).map(d=>({...d,rows:0}));
+    const renderer={domElement:{height:720},capabilities:{maxTextureSize:4096},
+        getRenderTarget(){},setRenderTarget(){},render(){}};
+    const nav=navigation(),camera=nav.camera;
+    for(const tier of [0,1,2]){
+        const light=new Lighting(renderer,project,{},tier);
+        assert.equal(project.materials[light.u.pondId.value][0],'Pond');
+        const world=new World([parts,trees,crowns,[data.lamps,data.gateFilm,data.gateLive]],project,light,tier);
+        // Droplet motion has separate tests. Only its visibility matters here.
+        world.fountain.update=()=>{};
+        for(const [start,,title] of project.film){
+            const shapes=new Map();
+            const reflected=tier>0 && ['Five buildings','On the water','Roofscape','The lake'].includes(title);
+            for(const [w,h] of [[1280,720],[390,844]]){
+                nav.resize(w,h);
+                for(const f of [0,12,30,54,72,78,79,92,105,119]){
+                    const t=start+f/24;
+                    nav.update(0,t);
+                    camera.updateMatrixWorld();
+                    world.setMotion(t,'film',day);
+                    light.reflect(null,world,camera,day,false);
+                    assert.equal(light.u.useMirror.value,Number(reflected),title+' at '+t);
+                    world.layout(camera,day,'main',true);
+                    const visible=new Set();
+                    for(const b of world.batches){
+                        const a=b.instanceMatrix.array;
+                        for(let j=0;j<b.count;++j){
+                            const key=a[16*j+12]+','+a[16*j+13];
+                            const shape=b.name+'/'+b.geometry.drawRange.count;
+                            assert.ok(!visible.has(key),'duplicate tree '+key);
+                            visible.add(key);
+                            if(shapes.has(key))assert.equal(shape,shapes.get(key),title+' at '+t+' tree '+key);
+                            shapes.set(key,shape);
+                        }
+                    }
+                }
+            }
+            if(['Headquarters','On the water'].includes(title)){
+                const detailed=[...shapes.values()].filter(s=>s.startsWith('canopy-')).length;
+                assert.ok(shapes.size>20 && detailed<shapes.size);
+                if(tier)assert.ok(detailed>=4,title+' must retain nearby branches');
+            }
+        }
+        // A free camera keeps distance-based detail and the reflection budget.
+        for(const [time,mirror] of [[35,false],[39,true]]){
+            nav.update(0,time);
+            camera.updateMatrixWorld();
+            world.setMotion(time,'free',day,false);
+            light.reflect(null,world,camera,day,false);
+            assert.equal(light.u.useMirror.value,Number(tier>0 && mirror));
+        }
+    }
+    nav.controls.dispose();
+});
 test('Building 1 looks straight down the entrance path and fits from phone to desktop',()=>{
     const nav=navigation(),camera=nav.camera;
     const angle=186.36*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);

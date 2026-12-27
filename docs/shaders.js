@@ -185,7 +185,7 @@ uniform float beams;
 uniform vec2 arm;
 uniform float parked;
 uniform float actor;
-uniform float sandId;
+uniform float sandId,pondId;
 uniform float columnId;
 uniform float glassId;
 uniform float railingId;
@@ -390,7 +390,9 @@ void main(){
         N=normalize(vec3(perturb.x*.18,1.,perturb.y*.115));
         vec3 r=reflect(-eye,N);
         vec3 image;
-        if(useMirror>.5 && point.y> -5.25 && range<260.){
+        // The pond extends beyond 260 m in the roof shot. Select it by
+        // material so the reflection cannot sweep across the far shore.
+        if(useMirror>.5 && abs(detail.w-pondId)<.25){
             vec4 q=mirrorSpace*vec4(point,1.);
             vec2 uv=q.xy/q.w*.5+.5+perturb*.032;
             image=texture2D(lakeMirror,clamp(uv,.002,.998)).rgb;

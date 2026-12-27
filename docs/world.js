@@ -2,7 +2,7 @@
 // is one basis change at the root. Repeated meshes use the same local axes
 // and XYZ Euler convention as their Geometry Nodes placement points.
 import * as T from './vendor/engine.js';
-import { aerialShot, filmShot, traffic } from './motion.js';
+import { aerialShot, filmFrame, filmShot, toWeb, traffic } from './motion.js';
 import { Fountain } from './fountain.js';
 const vehicle=/^(Hatch|Estate|Saloon)-/;
 const spray=/^(Crown|Ripples|Falling spray)/;
@@ -27,6 +27,18 @@ function crown(plan,key){
 const countFor=(mesh,level)=>{
     mesh.geometry.setDrawRange(0,mesh.geometry.userData.ranges[level]);
 };
+
+// Use the camera curve's endpoints and true midpoint even on devices that
+// skip the first frame or join the tour after a tab has been in the background.
+function shotDetail(cuts,shot){
+    const [start,end,title,[first],,[last]]=shot;
+    const [middle]=filmFrame(cuts,(start+end)/2,shot);
+    const eye=p=>new T.Vector3(...toWeb(p));
+    const aerial=aerialShot(title);
+    const bank=aerial || title==='Roofscape';
+    return {first:eye(first),middle:eye(middle),last:eye(last),
+        aerial,bank,reflect:bank || title==='On the water'};
+}
 export function download(name,callback) {
     return new Promise((resolve,reject)=>{
         const worker=new Worker(new URL('./decode.js?v=6',import.meta.url));
@@ -45,6 +57,7 @@ export function download(name,callback) {
 export class World {
     constructor(groups,plan,light,tier) {
         this.plan=plan;this.light=light;this.tier=tier;
+        this.shots=new Map(plan.film.map(s=>[s,shotDetail(plan.film,s)]));
         this.root=new T.Group();
         this.root.name='Thames Valley Park';
         this.root.rotation.x=-Math.PI*.5;
@@ -189,7 +202,7 @@ export class World {
     }
 
     setMotion(clock,mode,weather,second=true) {
-        this.aerial=mode==='film' && aerialShot(filmShot(this.plan.film,clock)[2]);
+        this.shot=mode==='film'?this.shots.get(filmShot(this.plan.film,clock)):null;
         this.waterTime=clock;
         const cars=traffic(this.tables,clock,mode,weather,second);
         this.poses=cars.vehicles;
@@ -217,8 +230,17 @@ export class World {
         const probe=pass==='probe',depth=pass==='shadow',main=pass==='main';
         const lite=this.tier===0;
         const cost=main?this.tier:0;
-        const eye=depth?new T.Vector3(-10,0,-21):camera.position;
-        if(this.grove)this.grove.visible=main && this.aerial;
+        // The real camera still drives visibility, perspective and spray.
+        // Distance thresholds stay fixed for both views of a shot, including
+        // the trees on the far bank seen in the surface of the lake.
+        const shot=(main || pass==='mirror')?this.shot:null;
+        // From above, the lake reflects the banks, trees, bridge and sky.
+        // Save a second draw of the campus and city. The lower fountain
+        // camera still needs the distant buildings in its reflection.
+        const bank=pass==='mirror' && shot?.bank;
+        const eye=depth?new T.Vector3(-10,0,-21):(shot?.middle ?? camera.position);
+        if(shot && lite)fast=true;
+        if(this.grove)this.grove.visible=main && !!shot?.aerial;
         for(const car of this.vehicles)car.visible=main&&!!this.poses[this.vehicles.indexOf(car)];
         for(const arm of this.actors)arm.visible=main;
         const field=this.frustum;
@@ -226,13 +248,15 @@ export class World {
         this.plume.visible=(main || pass==='mirror') && eye.distanceToSquared(WATER)<360*360 &&
             field.intersectsSphere(SPRAY_BOUNDS);
         if(this.plume.visible){
-            this.fountain.update(this.waterTime,eye.x-WATER.x,WATER.z-eye.z,eye.y-WATER.y);
+            const p=camera.position;
+            this.fountain.update(this.waterTime,p.x-WATER.x,WATER.z-p.z,p.y-WATER.y);
             this.plume.geometry.attributes.position.needsUpdate=true;
         }
-        if(main && this.last===pass && this.fast===fast && this.hasTraffic===weather.traffic &&
+        if(main && this.last===pass && this.lastShot===this.shot && this.fast===fast && this.hasTraffic===weather.traffic &&
             this.lastCamera.equals(camera.matrixWorld) && this.lastProjection.equals(camera.projectionMatrix))return;
         this.last=pass;
         if(main){
+            this.lastShot=this.shot;
             this.lastCamera=camera.matrixWorld.clone();
             this.lastProjection=camera.projectionMatrix.clone();
             this.fast=fast;this.hasTraffic=weather.traffic;
@@ -240,6 +264,7 @@ export class World {
         for(const obj of this.terrain) {
             const {sphere,name,mesh,office}=obj;
             mesh.visible=false;
+            if(bank && name!=='terrain' && name!=='trees' && name!=='lake')continue;
             if(!probe && !field.intersectsSphere(sphere))continue;
             const dst=eye.distanceTo(sphere.center);
             const margin=Math.max(0,dst-sphere.radius);
@@ -285,16 +310,25 @@ export class World {
                 const distance=item.sphere.center.distanceTo(origin),seed=Math.abs(item.seed);
                 let batch=item.high;
                 switch(item.role){
-                    case 1:
+                    case 1: {
+                        if(distance>far)continue;
+                        // Keep the detailed tree if either end of the move
+                        // also brings it close. Never draw two copies to fade.
+                        const limit=near*(.91+.19*seed);
+                        const close=shot && near>0 && (item.sphere.center.distanceToSquared(shot.first)<=limit*limit ||
+                            item.sphere.center.distanceToSquared(shot.last)<=limit*limit);
+                        if(distance>limit && !close)batch=item.far;
+                        break;
+                    }
                     case 2:
                         if(distance>far)continue;
-                        if(item.role===2||distance>near*(.91+.19*seed))batch=item.far;
+                        batch=item.far;
                         break;
                     case 3:
                         if(distance>far)continue;
                         break;
                     case 4:
-                        if(distance>cars || (!weather.traffic&&seed>.075) || (lite&&fast&&distance>138&&seed>.54))continue;
+                        if(bank || distance>cars || (!weather.traffic&&seed>.075) || (lite&&fast&&distance>138&&seed>.54))continue;
                         break;
                     case 5:
                         if(distance>Math.min(96,shrub*1.1) || distance>35 && seed>(lite?.09:.185) || lite && seed>(fast?.035:.12))continue;
@@ -318,7 +352,11 @@ export class World {
             if(!b.visible)continue;
             const d=b.userData.min;
             const coarse=(lite && fast && vehicle.test(b.name) && d>40);
-            countFor(b,coarse?3:!main||fast&&lite?0:d<(lite?27:67)?2:d<154?1:0);
+            // A nearer tree entering the frustum must not change the branch
+            // count of every other visible tree sharing the same prototype.
+            const plant=shot && b.material===this.light.plant;
+            const level=(plant || d<(lite?27:67))?2:d<154?1:0;
+            countFor(b,coarse?3:!main||fast&&lite?0:level);
             b.instanceMatrix.clearUpdateRanges();
             b.instanceMatrix.addUpdateRange(0,b.count*16);
             b.instanceMatrix.needsUpdate=true;

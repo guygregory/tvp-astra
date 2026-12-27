@@ -63,7 +63,7 @@ export class Lighting {
             mirrorSpace:uniform(new T.Matrix4()),useMirror:uniform(0),capturing:uniform(0),
             carA:uniform(new T.Vector4()),carB:uniform(new T.Vector4()),axle:uniform(new T.Vector2()),
             brake:uniform(new T.Vector2()),beams:uniform(0),arm:uniform(new T.Vector2()),parked:uniform(1),
-            sandId:uniform(id('Sun-dried grass')),columnId:uniform(id('Road light')),
+            sandId:uniform(id('Sun-dried grass')),columnId:uniform(id('Road light')),pondId:uniform(id('Pond')),
             railingId:uniform(id('Balustrade')),glassId:uniform(id('Atrium')),timberId:uniform(id('Weathered oak')),
             plinthId:uniform(id('Satin plinth')),panelId:uniform(id('Monument panel')),
             screen:uniform(768)
@@ -225,13 +225,18 @@ export class Lighting {
     reflect(scene,world,camera,weather,force) {
         const u=this.u,r=this.renderer,p=camera.position;
         u.useMirror.value=0;
-        if(!this.mirror || p.y< -4.97 || p.y>66 || Math.hypot(p.x+45,p.z+67)>156)return;
+        if(!this.mirror)return;
+        // Keep the same reflection source through each camera move. In
+        // particular, Roofscape starts outside the free camera's 156 m limit.
+        if(world.shot && !world.shot.reflect)return;
+        if(!world.shot && (p.y< -4.97 || p.y>66 || Math.hypot(p.x+45,p.z+67)>156))return;
         const direction=camera.getWorldDirection(new V3());
-        if(direction.dot(new V3(-38,-5,-81).sub(p).normalize())<.49)return;
-        if(!force && this.lastMatrix && this.lastMatrix.equals(camera.matrixWorld) && this.lastLens.equals(camera.projectionMatrix)){
+        if(!world.shot && direction.dot(new V3(-38,-5,-81).sub(p).normalize())<.49)return;
+        if(!force && this.lastShot===world.shot && this.lastMatrix?.equals(camera.matrixWorld) && this.lastLens.equals(camera.projectionMatrix)){
             u.useMirror.value=1;
             return;
         }
+        this.lastShot=world.shot;
         this.lastMatrix=camera.matrixWorld.clone();
         this.lastLens=camera.projectionMatrix.clone();
         const target=r.getRenderTarget(),cam=this.mirror;
