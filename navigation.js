@@ -40,10 +40,11 @@ export class Navigation {
     }
     resize(w,h) {
         this.camera.aspect=Math.max(.28,w/Math.max(1,h));
-        this.focus(this.lens,this.cut?.[2],this.front);
+        this.focus(this.lens,this.cut?.[2],this.front,this.fullWidth);
     }
-    focus(lens,shot=null,front=0) {
+    focus(lens,shot=null,front=0,fullWidth=false) {
         this.lens=lens;
+        this.fullWidth=fullWidth;
         this.front=front;
         // Unlike the tour, a preset keeps its controls on screen. Give the
         // bridge and the base of the spray space above the row on wide phones.
@@ -54,7 +55,7 @@ export class Navigation {
         // The high passes have clear foreground. Keep the plane fixed within
         // each pass and restore close focus for the sign and free navigation.
         this.camera.near=aerial?AERIAL_NEAR:skyline.has(shot)?4:NEAR;
-        if(aerial){
+        if(aerial || fullWidth){
             // Fit Blender's full 36 mm horizontal frame, even in portrait.
             this.camera.fov=MathUtils.radToDeg(2*Math.atan(18/(a*lens)));
         }else{
@@ -106,8 +107,14 @@ export class Navigation {
             this.aim.y=blend(this.aim.y,-2.61,clamp((1.16-this.camera.aspect)*1.82));
         }
         const gate=this.plan.gate.findIndex(view=>view[0]===eye);
-        this.camera.userData.lodgeClearance=gate===2?24:16;
-        if(gate>=0){
+        this.camera.userData.lodgeClearance=gate===2?35:16;
+        if(gate===2){
+            // Look over the woodland. Both queues fit between the bends,
+            // with the start and end of each route outside the frame.
+            this.position.set(-151,13,53);
+            this.aim.set(-120,-2.47,62.42);
+            this.focus(49.5,null,0,true);
+        }else if(gate>=0){
             const amount=clamp((1.13-this.camera.aspect)*1.94);
             if(gate===0){
                 // Pull back along the same approach so the second car can
@@ -115,24 +122,18 @@ export class Navigation {
                 this.position.lerp(this.aim,-.35);
                 this.aim.x-=.87;this.aim.y-=1.35;this.aim.z-=2.36;
                 this.aim.lerp(this.position,.1);
-            }else if(gate===1){
+            }else{
                 // Sight along both lanes. The lodge screens the distant
                 // bend where cars join and leave the visible road.
                 this.position.x-=7.32;this.position.z+=1.5;
                 this.aim.z-=amount*1.18;
-            }else{
-                // Look diagonally out of the woodland so cars drive in
-                // from beyond the left edge even on wide phone screens.
-                this.position.x-=1.15;this.position.z-=8;
-                this.aim.z-=amount*1.9;
-                this.aim.y-=1.45;
             }
             const a=this.camera.aspect;
             this.focus(gate===0?lens*.96*(1-amount*.125):blend(lens,20,amount));
             // Limit the visible half-width at unit distance to keep the start
             // of the approach off screen. The high car park camera can
             // also hide that corner below the bottom edge on wide screens.
-            const width=gate===0 ? Math.max(.53,.46*a) : gate===1 ? .87 : blend(.625,.5,amount);
+            const width=gate===0 ? Math.max(.53,.46*a) : .87;
             const half=a*Math.tan(MathUtils.degToRad(this.camera.fov/2));
             if(half>width)this.focus(this.lens*half/width);
         }
