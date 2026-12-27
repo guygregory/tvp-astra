@@ -608,6 +608,24 @@ test('both waiting cars fit the lodge cameras in portrait and landscape',()=>{
         }
     }
 });
+test('cars enter and leave the woodland view beyond the edges of the picture',()=>{
+    const nav=navigation();
+    nav.place(project.gate[2]);
+    for(const [w,h] of [[1920,1080],[390,844],[844,323],[768,1024],[640,640]]){
+        nav.resize(w,h);
+        nav.camera.updateMatrixWorld();
+        for(const lane of seededTraffic(1).lanes){
+            for(const dt of [-lane.approach,lane.exit]){
+                const [x,y,z,,,yaw]=pose(data.gateLive,lane.reader+dt);
+                const a=Math.cos(yaw),b=Math.sin(yaw);
+                for(const u of [-2.35,2.35])for(const v of [-.97,.97])for(const height of [0,1.55]){
+                    const corner=new Vector3(...toWeb([x+u*a-v*b,y+u*b+v*a,z+height]));
+                    assert.ok(Math.abs(corner.project(nav.camera).x)>1);
+                }
+            }
+        }
+    }
+});
 test('Fountain and Campus use film framing on arrival, after resize and by direct link',()=>{
     const nav=navigation(),original=globalThis.matchMedia;
     nav.world.ground=data.ground;
