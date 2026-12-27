@@ -1,16 +1,16 @@
 # Thames Valley Park, Reading
 
-[**Explore in 3D**](https://tvpastra.guygregory.com/) · [**Download the Blender model**](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Thames_Valley_Park.blend) · [**Read the site study**](ThamesValleyPark/References/Site_study.pdf)
+[**Explore in 3D**](https://tvp.guygregory.com/) · [**Download the Blender model**](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Thames_Valley_Park.blend) · [**Read the site study**](ThamesValleyPark/References/Site_study.pdf)
 
 An independent exterior study of the five buildings around the lake at Thames Valley Park. The model follows the approach from the western roundabout to Building 1, Microsoft’s UK headquarters. At the other end of the crescent, Building 5 has a glazed atrium, a planted entrance canopy, projecting sunshades and a pattern of small metallic tiles.
 
-[![The five offices, paths and lake in the Thames Valley](docs/assets/overview.webp)](https://tvpastra.guygregory.com/#campus)
+[![The five offices, paths and lake in the Thames Valley](docs/assets/overview.webp)](https://tvp.guygregory.com/#campus)
 
 ## Visit the campus
 
-Watch the [45-second preview and see the nine shots](ThamesValleyPark/Cinematic/README.md) or open the [live 3D tour](https://tvpastra.guygregory.com/).
+Watch the [45-second preview and see the nine shots](ThamesValleyPark/Cinematic/README.md) or open the [live 3D tour](https://tvp.guygregory.com/).
 
-The welcome screen and the [Building 1 preset](https://tvpastra.guygregory.com/#building-1) share a straight-on view of the main entrance. Portrait screens show more sky and foreground so both wings stay visible. Choose **Play cinematic** to start the 45-second tour with *Synergy in Motion*. The camera rises beside the freestanding Microsoft sign at the roundabout, then cuts to all five buildings around the lake. The camera and music share a clock. Select the speaker or press **M** to mute or restore the music.
+The welcome screen and the [Building 1 preset](https://tvp.guygregory.com/#building-1) share a straight-on view of the main entrance. Portrait screens show more sky and foreground so both wings stay visible. Choose **Play cinematic** to start the 45-second tour with *Synergy in Motion*. The camera rises beside the freestanding Microsoft sign at the roundabout, then cuts to all five buildings around the lake. The camera and music share a clock. Select the speaker or press **M** to mute or restore the music.
 
 Click or touch the scene to take control, or press Escape. Links to specific views open directly. Select the campus title to return to the welcome screen.
 
@@ -18,20 +18,20 @@ Choose **Explore in 3D** to start beside the Microsoft sign. Drag to orbit, righ
 
 | Key | View |
 | --- | --- |
-| 1 | [Entrance sign and roundabout](https://tvpastra.guygregory.com/#entrance) |
-| 2 | [Building 1 and the main entrance](https://tvpastra.guygregory.com/#building-1) |
-| 3 | [Building 2 and its curved atrium](https://tvpastra.guygregory.com/#building-2) |
-| 4 | [Building 3 at the centre of the crescent](https://tvpastra.guygregory.com/#building-3) |
-| 5 | [Building 4 and the link](https://tvpastra.guygregory.com/#building-4) |
-| 6 | [Building 5 and the garden canopy](https://tvpastra.guygregory.com/#building-5) |
+| 1 | [Entrance sign and roundabout](https://tvp.guygregory.com/#entrance) |
+| 2 | [Building 1 and the main entrance](https://tvp.guygregory.com/#building-1) |
+| 3 | [Building 2 and its curved atrium](https://tvp.guygregory.com/#building-2) |
+| 4 | [Building 3 at the centre of the crescent](https://tvp.guygregory.com/#building-3) |
+| 5 | [Building 4 and the link](https://tvp.guygregory.com/#building-4) |
+| 6 | [Building 5 and the garden canopy](https://tvp.guygregory.com/#building-5) |
 
-**0** shows the whole campus. **G** opens the [two-lane barrier demonstration](https://tvpastra.guygregory.com/#barriers). Choose **Change view** to see the [approach in winter mist](https://tvpastra.guygregory.com/?weather=mist#lodge) or look across from [the woodland](https://tvpastra.guygregory.com/#woodland). Each car stops and waits for its own arm. The arm closes after the rear bumper clears the lane. This short demonstration repeats and defaults to daylight after dark.
+**0** shows the whole campus. **G** opens the [two-lane barrier demonstration](https://tvp.guygregory.com/#barriers). Choose **Change view** to see the [approach in winter mist](https://tvp.guygregory.com/?weather=mist#lodge) or look across from [the woodland](https://tvp.guygregory.com/#woodland). Each car stops and waits for its own arm. The arm closes after the rear bumper clears the lane. This short demonstration repeats and defaults to daylight after dark.
 
 **C** starts or stops Cinematic. **O** toggles Auto orbit. **M** mutes the music. **H** hides or restores the controls. **Home** returns to the entrance. The arrow keys orbit, and **+** and **−** zoom. Select the title to return to the opening screen.
 
 ## Light, trees and traffic
 
-The lighting menu offers daylight, golden hour, night, rain, winter mist and snow. [Live in Reading](https://tvpastra.guygregory.com/?weather=live#building-1) follows the local clock, sun position and season. It uses [Open-Meteo](https://open-meteo.com/) for current conditions at the campus. It never needs the visitor’s location. The browser keeps recent reports for short outages. If the service is unavailable the sun still follows local time and the menu reports the weather status.
+The lighting menu offers daylight, golden hour, night, rain, winter mist and snow. [Live in Reading](https://tvp.guygregory.com/?weather=live#building-1) follows the local clock, sun position and season. It uses [Open-Meteo](https://open-meteo.com/) for current conditions at the campus. It never needs the visitor’s location. The browser keeps recent reports for short outages. If the service is unavailable the sun still follows local time and the menu reports the weather status.
 
 At night, the ground floors of Buildings 1, 4 and 5 stay lit. The upper floors and the interiors of Buildings 2 and 3 stay dark. These [illustrative settings](docs/offices.js) apply to whole floors and leave entrance, path and street lighting independent.
 

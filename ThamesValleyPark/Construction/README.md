@@ -123,6 +123,8 @@ The browser test starts a temporary local HTTP server, checks the controls and w
 
 The editable site lives in [docs](../../docs) on `main`. GitHub Pages serves the root of the `gh-pages` branch, which contains only the contents of that directory. The domain is in [CNAME](../../docs/CNAME). The native scene and source HDR images use Git LFS outside the published site.
 
+This repository publishes [tvp.guygregory.com](https://tvp.guygregory.com/). The earlier Fable site runs separately at [tvpfable.guygregory.com](https://tvpfable.guygregory.com/). If you change the custom domain in Pages settings, copy the resulting `CNAME` from `gh-pages` into `docs/CNAME` and update the canonical URL, sharing metadata, HTTPS redirect and documentation before publishing again.
+
 After testing and pushing your changes to `main`, run the following from the repository root in a POSIX shell. This publishes the committed site directly from Git, leaves your working tree untouched and skips publication when the site is unchanged.
 
 ```sh
@@ -132,6 +134,10 @@ After testing and pushing your changes to `main`, run the following from the rep
   revision=$(git rev-parse origin/main)
   site=$(git rev-parse "$revision:docs")
   previous=$(git rev-parse origin/gh-pages)
+  test "$(git show "$previous:CNAME")" = "$(git show "$site:CNAME")" || {
+    echo "Synchronise docs/CNAME with the live Pages domain before publishing." >&2
+    exit 1
+  }
   if [ "$site" != "$(git rev-parse "$previous^{tree}")" ]; then
     next=$(git commit-tree "$site" -p "$previous" -m "Publish viewer from $revision")
     git push origin "$next:refs/heads/gh-pages"
@@ -139,4 +145,4 @@ After testing and pushing your changes to `main`, run the following from the rep
 )
 ```
 
-Check [Pages deployments](https://github.com/guygregory/tvp-astra/actions/workflows/pages/pages-build-deployment) and run `python tests/browser.py --url https://tvpastra.guygregory.com/ --loop` once deployment has finished.
+Check [Pages deployments](https://github.com/guygregory/tvp-astra/actions/workflows/pages/pages-build-deployment) and run `python tests/browser.py --url https://tvp.guygregory.com/ --loop` once deployment has finished.

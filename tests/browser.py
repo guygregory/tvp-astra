@@ -1,7 +1,7 @@
 """Browser smoke test for the public Pages files. No server dependencies.
 
     python tests/browser.py
-    python tests/browser.py --url https://tvpastra.guygregory.com/ --loop
+    python tests/browser.py --url https://tvp.guygregory.com/ --loop
 
 The optional loop test checks one cycle of the running viewer, with audio.
 It does not generate a video or invoke Blender.

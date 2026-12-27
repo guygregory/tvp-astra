@@ -14,6 +14,15 @@ import {atmosphere,sunshine,Weather} from '../docs/weather.js';
 
 const path=name=>new URL('../docs/'+name,import.meta.url);
 const text=name=>readFileSync(path(name),'utf8');
+test('SEO, sharing and HTTPS links use the published Pages domain',()=>{
+    const host=text('CNAME').trim();
+    const base='https://'+host+'/';
+    const page=text('index.html');
+    assert.ok(page.includes('location.hostname === \''+host+'\''));
+    assert.ok(page.includes('<link rel="canonical" href="'+base+'">'));
+    assert.ok(page.includes('property="og:url" content="'+base+'"'));
+    assert.ok(page.includes('property="og:image" content="'+base+'assets/reading.jpg'));
+});
 const project=JSON.parse(text('assets/campus.json'));
 const data={};
 const geometry=[];
