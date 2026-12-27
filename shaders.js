@@ -185,7 +185,7 @@ uniform float beams;
 uniform vec2 arm;
 uniform float parked;
 uniform float actor;
-uniform float sandId,pondId;
+uniform float pondId;
 uniform float columnId;
 uniform float glassId;
 uniform float railingId;
@@ -300,7 +300,6 @@ void main(){
     }
     if(kind==GRASS_M){
         float variety=noise2(point.xz*.082)*.74+noise2(point.xz*.182)*.26;
-        if(abs(detail.w-sandId)<.25)base=mix(vec3(.169,.279,.07),base,leaf);
         base*=mix(vec3(.565,.68,.62),vec3(1.38,1.203,1.),variety);
         base=mix(base,vec3(.177,.198,.106),.34*(1.-leaf));
     }

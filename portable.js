@@ -8,7 +8,7 @@ const shadowSize=1536, capacity=1200000;
 const frame=(exe,location,array)=>new Float32Array(exe.memory.buffer,location,array.length).set(array);
 
 export async function software(canvas){
-    const r=await fetch('./portable.wasm?v=4');
+    const r=await fetch('./portable.wasm?v=5');
     if(!r.ok)throw Error('Software graphics unavailable');
     const {instance}=await WebAssembly.instantiate(await r.arrayBuffer());
     return new Portable(canvas,instance.exports);
@@ -88,7 +88,7 @@ class Portable {
             u.sunPower.value,u.solar.value,u.daylight.value,u.cloud.value,u.sunset.value,
             u.leaf.value,u.autumn.value,u.snow.value,u.obscurity.value,u.wet.value,u.lamps.value,
             u.beams.value,u.parked.value,u.time.value,u.arm.value.x,u.arm.value.y,
-            u.sandId.value,u.plinthId.value,u.panelId.value,u.glassId.value,
+            u.plinthId.value,u.panelId.value,u.glassId.value,
             ...pair(u.carA.value,0),...pair(u.carB.value,1),u.railingId.value,...this.storeys
         ];
         frame(gl,this.state,state);

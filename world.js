@@ -41,7 +41,7 @@ function shotDetail(cuts,shot){
 }
 export function download(name,callback) {
     return new Promise((resolve,reject)=>{
-        const worker=new Worker(new URL('./decode.js?v=6',import.meta.url));
+        const worker=new Worker(new URL('./decode.js?v=7',import.meta.url));
         const done=()=>{worker.terminate();clearTimeout(timer);};
         const timer=setTimeout(()=>{done();reject(new Error('Model download timed out'));},55000);
         worker.onerror=e=>{done();reject(new Error(e.message||'Model decoder failed'));};
