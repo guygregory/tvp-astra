@@ -8,7 +8,7 @@ An independent exterior study of the five buildings around the lake at Thames Va
 
 ## Visit the campus
 
-Watch the [45-second preview and see the nine shots](ThamesValleyPark/Cinematic/README.md) or open the [live 3D tour](https://tvp.guygregory.com/).
+[Download the 45-second film in 1080p](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Cinematic/Thames-Valley-Park-1080p.mp4) · [See all nine shots and exact cut times](ThamesValleyPark/Cinematic/README.md) · [Open the live 3D tour](https://tvp.guygregory.com/)
 
 The welcome screen and the [Building 1 preset](https://tvp.guygregory.com/#building-1) share a straight-on view of the main entrance. Portrait screens show more sky and foreground so both wings stay visible. Choose **Play cinematic** to start the 45-second tour with *Synergy in Motion*. The camera rises beside the freestanding Microsoft sign at the roundabout, then cuts to all five buildings around the lake. The camera and music share a clock. Select the speaker or press **M** to mute or restore the music.
 
@@ -72,7 +72,7 @@ See the [construction and testing notes](ThamesValleyPark/Construction/README.md
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See the [derived database and coordinate notes](ThamesValleyPark/Construction/Data/README.md).
 - Contains Environment Agency information © Environment Agency and/or database right under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 - [Poly Haven material and sky credits](ThamesValleyPark/References/Materials.csv), CC0. [Three.js licence](docs/vendor/three-LICENSE.txt).
-- *Synergy in Motion* is available as the [web MP3](docs/assets/synergy-in-motion-003352.mp3) and [48 kHz stereo WAV](ThamesValleyPark/Assets/Audio/Synergy-in-Motion.wav). The interactive tour and the packed scene play the same 45 seconds.
+- *Synergy in Motion* is available as the [web MP3](docs/assets/synergy-in-motion-003352.mp3) and [48 kHz stereo WAV](ThamesValleyPark/Assets/Audio/Synergy-in-Motion.wav). The HD film, interactive tour and packed scene use the same 45 seconds of take 003352.
 - Microsoft and its logo are trademarks of the Microsoft group of companies. Fonts and source brand documents are excluded. The title is finished artwork. Browser controls use locally installed Segoe faces when available.
 
 An independent visualisation by [Guy Gregory](https://github.com/guygregory). This is not a Microsoft publication.
