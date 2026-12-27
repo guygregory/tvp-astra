@@ -12,7 +12,7 @@ export class Score {
     }
     preload(){
         if(!this.download){
-            this.download=fetch('./assets/thames-reach.mp3')
+            this.download=fetch('./assets/synergy-in-motion.mp3')
                 .then(r=>{if(!r.ok)throw Error('Music unavailable');return r.arrayBuffer();})
                 .then(async bytes=>{
                     // Decode during loading without opening a device or
@@ -70,7 +70,9 @@ export class Score {
             await Promise.all([ctx.resume(),this.prepare(ctx)]);
             if(id!==this.generation || !this.playing || this.frozen!==undefined)return;
             const now=ctx.currentTime;
-            const duration=this.buffer.duration;
+            // The supplied MP3 includes a short tail of encoder padding.
+            // Play its first 45 seconds at native speed, like the film mix.
+            const duration=Math.min(DURATION,this.buffer.duration);
             const elapsed=this.seconds;
             this.epoch??=performance.now();
             this.offset=now-elapsed;
@@ -78,7 +80,7 @@ export class Score {
             const node=this.source=ctx.createBufferSource();
             node.buffer=this.buffer;
             node.loop=true;
-            // Honour gapless decoding and compensate for hardware resampling.
+            // Only compensate if a decoder returns slightly fewer samples.
             node.loopStart=0;
             node.loopEnd=duration;
             node.playbackRate.value=duration/DURATION;
