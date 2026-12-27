@@ -14,8 +14,8 @@ The Summer foliage slider in Scene > Custom Properties switches between
 leafless and full deciduous crowns. Values of zero and one work best.
 
 The scene opens at the first frame of the 45 second loop. Press Numpad 0
-to leave camera view. Space plays the cut with Thames Reach. F12 renders a
-frame in Cycles. Layout uses material colours for speed. The glazing,
+to leave camera view. Space plays the cut with Synergy in Motion. F12 renders
+a frame in Cycles. Layout uses material colours for speed. The glazing,
 cutout leaves, atmospheric perspective and textured ground need a render.
 
 In 16, each barrier is a separate pivoted object. Choose Gate test 1
@@ -44,6 +44,6 @@ model-building scripts and web exporter. See the README before rebuilding.
 
 Map data © OpenStreetMap contributors, ODbL. LiDAR © Environment Agency,
 Open Government Licence. Environment and surface sources from Poly Haven
-(CC0). Original music generated with ElevenLabs. For source links and full
-credits see https://github.com/guygregory/tvp-astra
+(CC0). For source links and full credits see
+https://github.com/guygregory/tvp-astra
 """

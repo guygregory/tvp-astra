@@ -40,6 +40,8 @@ def main():
         browser=driver.chromium.launch(headless=True,executable_path=shutil.which('chromium'),
             args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-timer-throttling'])
         page=browser.new_page(viewport=dict(width=1050,height=720),reduced_motion='reduce')
+        tracks=set()
+        page.on('request',lambda r:tracks.add(r.url) if r.url.endswith('.mp3') else None)
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.on('response',lambda r:errors.append(str(r.status)+' '+r.url)
                 if not r.ok and r.url.startswith(url) and not 300<=r.status<400 else None)
@@ -84,6 +86,10 @@ def main():
         credit=get('#guide a[href="https://www.openstreetmap.org/copyright"]')
         expect(credit).to_be_in_viewport()
         expect(credit).to_have_text('OpenStreetMap contributors')
+        song=get('#guide a[href$=".mp3"]')
+        expect(song).to_have_text('Synergy in Motion')
+        song_url=song.evaluate('a=>a.href')
+        assert song_url==url+'assets/synergy-in-motion.mp3'
         click('#dismiss')
         assert page.evaluate('music.length')==0
         assert page.evaluate("document.querySelectorAll('[id]').length === new Set(Array.from(document.querySelectorAll('[id]'),el=>el.id)).size")
@@ -121,9 +127,12 @@ def main():
         page.wait_for_function('music.length===1 && music[0].context.state==="running"')
         assert page.evaluate('music[0].loop')
         info=page.evaluate('''()=>{const n=music[0]; return {
-            period:n.loopEnd/n.playbackRate.value,t:n.context.currentTime,channels:n.buffer.numberOfChannels
+            start:n.loopStart,end:n.loopEnd,rate:n.playbackRate.value,
+            duration:n.buffer.duration,t:n.context.currentTime,channels:n.buffer.numberOfChannels
         }}''')
-        assert abs(info['period']-45)<.01 and info['channels']==2
+        assert tracks=={song_url}
+        assert info['start']==0 and info['end']==45 and info['rate']==1,info
+        assert 45<=info['duration']<45.1 and info['channels']==2
         if options.loop:
             page.wait_for_function('t=>music[0].context.currentTime>t+45.4',arg=info['t'],timeout=95000)
             assert page.evaluate('music.length===1')

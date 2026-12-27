@@ -1,4 +1,4 @@
-"""Create the editable, loopable 45 s camera cut, synchronized with Thames Reach.
+"""Create the editable, loopable 45 s camera cut, synchronized with Synergy in Motion.
 
 The camera path has one set of source coordinates for the timeline and for
 the browser. Native actions are sampled sparsely for ease of re-timing.
@@ -68,11 +68,14 @@ def make_film(scene,cam):
     for k,index in enumerate((132,131,134),1):
         ob=cam('Gate test %d'%k,*views.TEST[index],col='00 | Views and light / Gate study')
         ob.data.display_size=.47
-    scene['Edit']='Thames Reach | 24 fps | 1–1080 | 96 bpm'
+    soundtrack(scene)
+
+def soundtrack(scene):
+    scene['Edit']='Synergy in Motion | 24 fps | 1–1080'
     ed=scene.sequence_editor_create()
     strips=ed.strips if hasattr(ed,'strips') else ed.sequences
-    wav=str(ROOT.parent/'Assets'/'Audio'/'Thames-Reach.wav')
-    strip=strips.new_sound('Thames Reach',wav,1,1)
+    wav=str(ROOT.parent/'Assets'/'Audio'/'Synergy-in-Motion.wav')
+    strip=strips.new_sound('Synergy in Motion',wav,1,1)
     strip.volume=.802
     strip.show_waveform=True
     scene.render.use_sequencer=True
