@@ -222,7 +222,9 @@ export class World {
         // reflections while the fountain and traffic run on the live clock.
         this.shot=this.shots.get(mode==='film'?filmShot(this.plan.film,clock):cut)??null;
         this.waterTime=clock;
-        if(mode==='gate' && weather.traffic)this.barriers??=new BarrierTraffic(this.tables.gateLive);
+        const atGate=mode==='gate' && !!weather.traffic;
+        if(atGate!==!!this.barriers)this.last=null;
+        if(atGate)this.barriers??=new BarrierTraffic(this.tables.gateLive);
         else this.barriers=null;
         const cars=this.barriers?this.barriers.sample(clock):traffic(this.tables,clock,mode,weather,second);
         this.poses=cars.vehicles;
@@ -325,14 +327,14 @@ export class World {
         const origin=eye;
         // Two lodge cameras sit inside tree canopies. Keep their foreground
         // clear without changing the trees in Explore, the film or shadows.
-        const lodge=main && this.barriers;
+        const clearance=main && this.barriers?camera.userData.lodgeClearance:0;
         for(const c of this.cells){
             if(!probe && !field.intersectsSphere(c.sphere))continue;
             if(c.sphere.distanceToPoint(origin)>highest)continue;
             for(const item of c.items) {
                 if(!probe && !field.intersectsSphere(item.sphere))continue;
                 const distance=item.sphere.center.distanceTo(origin),seed=Math.abs(item.seed);
-                if(lodge && distance<16 && (item.role===1 || item.role===5))continue;
+                if(distance<clearance && (item.role===1 || item.role===5))continue;
                 let batch=item.high;
                 switch(item.role){
                     case 1: {
