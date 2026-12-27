@@ -106,6 +106,7 @@ export class Navigation {
             this.aim.y=blend(this.aim.y,-2.61,clamp((1.16-this.camera.aspect)*1.82));
         }
         const gate=this.plan.gate.findIndex(view=>view[0]===eye);
+        this.camera.userData.lodgeClearance=gate===2?24:16;
         if(gate>=0){
             const amount=clamp((1.13-this.camera.aspect)*1.94);
             if(gate===0){
