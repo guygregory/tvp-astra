@@ -4,6 +4,7 @@
 import * as T from './vendor/engine.js';
 import { aerialShot, filmFrame, filmShot, toWeb, traffic } from './motion.js';
 import { Fountain } from './fountain.js';
+import { BarrierTraffic } from './barriers.js';
 const vehicle=/^(Hatch|Estate|Saloon)-/;
 const spray=/^(Crown|Ripples|Falling spray)/;
 const geometry=data=>{
@@ -71,6 +72,7 @@ export class World {
         this.projection=new T.Matrix4();
         this.tables={};
         this.vehicles=[];
+        this.paints=new Map();
         const parts=groups.flat();
         const poses=new Map();
         for(const p of parts)if(p.rows!==undefined) {
@@ -201,18 +203,35 @@ export class World {
         }
     }
 
+    carBody(paint){
+        const body=this.library.get(this.plan.car.body);
+        if(!paint)return body;
+        // The mesh holds a palette index per vertex. Cache one variant per
+        // finish for both renderers and leave the original film car intact.
+        if(!this.paints.has(paint)){
+            const colour=n=>this.plan.materials.findIndex(m=>m[0]==='Vehicle '+n);
+            const original=colour(0),replacement=colour(paint);
+            const copy=body.clone(),stamp=copy.attributes.stamp.array;
+            for(let i=0;i<stamp.length;i+=4)if(stamp[i]===original)stamp[i]=replacement;
+            this.paints.set(paint,copy);
+        }
+        return this.paints.get(paint);
+    }
     setMotion(clock,mode,weather,second=true,cut=null) {
         // Fixed views from the film keep its trees, screened car parks and
         // reflections while the fountain and traffic run on the live clock.
         this.shot=this.shots.get(mode==='film'?filmShot(this.plan.film,clock):cut)??null;
         this.waterTime=clock;
-        const cars=traffic(this.tables,clock,mode,weather,second);
+        if(mode==='gate' && weather.traffic)this.barriers??=new BarrierTraffic(this.tables.gateLive);
+        else this.barriers=null;
+        const cars=this.barriers?this.barriers.sample(clock):traffic(this.tables,clock,mode,weather,second);
         this.poses=cars.vehicles;
         for(let i=0;i<2;++i) {
             const arm=this.booms[i];
             arm.rotation.x=this.plan.booms[i].angle*cars.arms[i];
             const p=this.poses[i];
             const mesh=this.vehicles[i];
+            mesh.geometry=this.carBody(cars.paints?.[i]);
             mesh.visible=!!p;
             if(p){
                 mesh.position.fromArray(p);
@@ -304,12 +323,16 @@ export class World {
         const cars=main?(lite?(fast?136:244):cost===2?515:350):depth?282:244;
         const highest=Math.max(far,461);
         const origin=eye;
+        // Two lodge cameras sit inside tree canopies. Keep their foreground
+        // clear without changing the trees in Explore, the film or shadows.
+        const lodge=main && this.barriers;
         for(const c of this.cells){
             if(!probe && !field.intersectsSphere(c.sphere))continue;
             if(c.sphere.distanceToPoint(origin)>highest)continue;
             for(const item of c.items) {
                 if(!probe && !field.intersectsSphere(item.sphere))continue;
                 const distance=item.sphere.center.distanceTo(origin),seed=Math.abs(item.seed);
+                if(lodge && distance<16 && (item.role===1 || item.role===5))continue;
                 let batch=item.high;
                 switch(item.role){
                     case 1: {

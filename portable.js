@@ -154,7 +154,8 @@ class Portable {
         c.globalCompositeOperation='lighter';
         if(halo.visible)for(let i=0;i<halo.geometry.drawRange.count;i++){
             const k=types.getX(i);
-            const strength=k===0?u.lamps.value:k===1?u.beams.value:Math.max(u.beams.value*.34,u.brake.value.x*.65,u.brake.value.y*.65);
+            const brake=k===3?u.brake.value.x:k===4?u.brake.value.y:Math.max(u.brake.value.x,u.brake.value.y);
+            const strength=k===0?u.lamps.value:k===1?u.beams.value:Math.max(u.beams.value*.34,brake*.65);
             if(strength<.01)continue;
             vec.fromBufferAttribute(positions,i).applyMatrix4(camera.matrixWorldInverse);
             if(vec.z>=-.2)continue;

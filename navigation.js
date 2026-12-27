@@ -106,15 +106,34 @@ export class Navigation {
             this.aim.y=blend(this.aim.y,-2.61,clamp((1.16-this.camera.aspect)*1.82));
         }
         const gate=this.plan.gate.findIndex(view=>view[0]===eye);
-        if(gate>=0 && this.camera.aspect<1.13){
-            // A tall phone crops off the exit lane in the original wide shot.
-            // Reframe about the actual lodge without moving the camera.
+        if(gate>=0){
             const amount=clamp((1.13-this.camera.aspect)*1.94);
-            if(gate===1){
-                this.aim.x=blend(this.aim.x,-121.02,amount);
-                this.aim.z=blend(this.aim.z,63.77,amount);
+            if(gate===0){
+                // Pull back along the same approach so the second car can
+                // stop behind the first without disappearing under the rail.
+                this.position.lerp(this.aim,-.35);
+                this.aim.x-=.87;this.aim.y-=1.35;this.aim.z-=2.36;
+                this.aim.lerp(this.position,.1);
+            }else if(gate===1){
+                // Sight along both lanes. The lodge screens the distant
+                // bend where cars join and leave the visible road.
+                this.position.x-=7.32;this.position.z+=1.5;
+                this.aim.z-=amount*1.18;
+            }else{
+                // Look diagonally out of the woodland so cars drive in
+                // from beyond the left edge even on wide phone screens.
+                this.position.x-=1.15;this.position.z-=8;
+                this.aim.z-=amount*1.9;
+                this.aim.y-=1.45;
             }
-            this.focus(lens*(1-amount*(gate===1?.19:.125)));
+            const a=this.camera.aspect;
+            this.focus(gate===0?lens*.96*(1-amount*.125):blend(lens,20,amount));
+            // Limit the visible half-width at unit distance to keep the start
+            // of the approach off screen. The high car park camera can
+            // also hide that corner below the bottom edge on wide screens.
+            const width=gate===0 ? Math.max(.53,.46*a) : gate===1 ? .87 : blend(.625,.5,amount);
+            const half=a*Math.tan(MathUtils.degToRad(this.camera.fov/2));
+            if(half>width)this.focus(this.lens*half/width);
         }
         this.camera.lookAt(this.aim);
         this.ask();
