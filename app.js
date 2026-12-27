@@ -38,9 +38,9 @@ const slides=[
     ['campus','The lake and all five buildings']
 ];
 const posters=new Map([
-    ['campus','film/2.webp?v=8'],
-    ['fountain','film/6.webp?v=8'],
-    ['barriers','view-barriers.webp?v=2']
+    ['campus','film/2.webp?v=9'],
+    ['fountain','film/6.webp?v=9'],
+    ['barriers','view-barriers.webp?v=3']
 ]);
 const weather=new Weather(report);
 const score=new Score(sound);
@@ -158,8 +158,8 @@ function still(key,slide=null){
     const index=library.indexOf(key);
     const front=slide===null && key==='building-1';
     for(const [source,media] of frontSources)source.media=front?media:'not all';
-    const image=slide!==null?'film/'+(slide+1)+'.webp?v=8':
-        posters.get(key)||'view'+(index+1)+'.webp?v=8';
+    const image=slide!==null?'film/'+(slide+1)+'.webp?v=9':
+        posters.get(key)||'view'+(index+1)+'.webp?v=9';
     poster.src=front?frontPoster:'./assets/'+image;
     poster.alt=slides[slide]?.[1]||plan?.views[index]?.[1]||
         views.find(b=>b.dataset.view===key)?.textContent.trim()||'The campus at Thames Valley Park';
