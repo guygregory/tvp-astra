@@ -371,28 +371,28 @@ dialog a {color:#b9e3ff}
 }
 /* On a phone the side controls would cover the end of the crescent or the right wing of Building 1. */
 @media(max-width:740px),(max-height:440px),(orientation:portrait) and (max-width:1180px) {
-  :is(.touring,.headquarters) .tools {
+  :is(.touring,.headquarters,.campus) .tools {
     top:calc(var(--top) + var(--pill) + 7px);transform:none;
     width:auto;max-height:none;flex-flow:row;gap:6px;
   }
-  :is(.touring,.headquarters) .compass {margin:0}
-  :is(.touring,.headquarters) .zooms {display:flex}
-  :is(.touring,.headquarters) .zooms button+button:before {
+  :is(.touring,.headquarters,.campus) .compass {margin:0}
+  :is(.touring,.headquarters,.campus) .zooms {display:flex}
+  :is(.touring,.headquarters,.campus) .zooms button+button:before {
     top:20%;left:0;height:60%;width:0;border-top:none;border-left:1px solid #ffffff45;
   }
 }
 /* In a short landscape window the second row reaches the roof. Move
    those camera tools alongside the weather, info and display buttons. */
 @media(min-width:540px) and (max-height:440px) {
-  :is(.touring,.headquarters) .tools {top:var(--top);right:calc(var(--right) + 4 * (var(--pill) + 7px) + 4px)}
-  :is(.touring,.headquarters) #mode {width:var(--pill);padding:0}
-  :is(.touring,.headquarters) #mode :is(span,.small) {display:none}
+  :is(.touring,.headquarters,.campus) .tools {top:var(--top);right:calc(var(--right) + 4 * (var(--pill) + 7px) + 4px)}
+  :is(.touring,.headquarters,.campus) #mode {width:var(--pill);padding:0}
+  :is(.touring,.headquarters,.campus) #mode :is(span,.small) {display:none}
   @media(max-width:780px) {
-    :is(.touring,.headquarters) #title img {display:none}
+    :is(.touring,.headquarters,.campus) #title img {display:none}
   }
   @media(max-width:650px) {
-    :is(.touring,.headquarters) #title img {display:block}
-    :is(.touring,.headquarters) .identity {display:none}
+    :is(.touring,.headquarters,.campus) #title img {display:block}
+    :is(.touring,.headquarters,.campus) .identity {display:none}
   }
 }
 @media(prefers-reduced-motion:reduce) {

@@ -14,6 +14,8 @@ export class Navigation {
         this.camera=new PerspectiveCamera(48,1,NEAR,9400);
         this.lens=32;
         this.front=0;
+        this.cut=null;
+        this.filming=false;
         this.controls=new OrbitControls(this.camera,canvas);
         Object.assign(this.controls,{
             enabled:false,minDistance:2.2,maxDistance:3150,
@@ -38,12 +40,14 @@ export class Navigation {
     }
     resize(w,h) {
         this.camera.aspect=Math.max(.28,w/Math.max(1,h));
-        this.focus(this.lens,null,this.front);
+        this.focus(this.lens,this.cut?.[2],this.front);
     }
     focus(lens,shot=null,front=0) {
         this.lens=lens;
         this.front=front;
-        const a=this.camera.aspect;
+        // Unlike the tour, a preset keeps its controls on screen. Give the
+        // bridge and the base of the spray space above the row on wide phones.
+        const a=this.cut?Math.min(2.12,this.camera.aspect):this.camera.aspect;
         const aerial=aerialShot(shot);
         // At 400 m the neighbours' windows sit just 39 mm off the walls.
         // A street-level near plane rounds both to the same depth on phones.
@@ -54,7 +58,7 @@ export class Navigation {
             // Fit Blender's full 36 mm horizontal frame, even in portrait.
             this.camera.fov=MathUtils.radToDeg(2*Math.atan(18/(a*lens)));
         }else{
-            // Only free navigation can reveal more on an ultrawide display.
+            // The moving shots retain the original horizontal film gate.
             const gate=36/Math.max(1.32,shot?a:Math.min(2.12,a));
             let fov=2*Math.atan(gate/(2*lens));
             if(a<1.32)fov*=1+.58*clamp(1.32-a);
@@ -84,6 +88,12 @@ export class Navigation {
             const width=2*lens/this.camera.projectionMatrix.elements[0];
             this.aim.z=blend(this.aim.z,37.449,clamp((36-width)/18));
             this.aim.y=blend(this.aim.y,-2.76,clamp((this.camera.aspect-2.24)/1.44));
+        }else if(this.cut && shot==='Five buildings'){
+            // Retain the exact aerial viewpoint. On short screens tilt down
+            // a little towards the lake while keeping the roofs in frame.
+            const amount=.24*clamp((this.camera.aspect-16/9)/.42);
+            this.aim.x=blend(this.aim.x,this.position.x,amount);
+            this.aim.z=blend(this.aim.z,this.position.z,amount);
         }else if(shot==='On the water'){
             // Match the 3.6 mm vertical shift of the film camera, keeping
             // both the crown and the splash in the frame on a wide screen.
@@ -113,7 +123,10 @@ export class Navigation {
     constrain() {
         const p=this.position,a=this.aim;
         a.x=clamp(a.x,-4050,816);a.z=clamp(a.z,-2100,942);
-        a.y=clamp(a.y,this.floor(a)+.03,143);
+        // The aerial camera aims a few centimetres below the sloping lawn.
+        // During a preset flight keep the eye clear and let the target follow
+        // its exact path, including on the last frame before landing.
+        if(!this.flight)a.y=clamp(a.y,this.floor(a)+.03,143);
         let y=this.floor(p)+.73;
         if(p.y<27 && Math.abs(p.x)<192 && Math.abs(p.z)<193) {
             for(const poly of this.plan.buildings){
@@ -128,22 +141,41 @@ export class Navigation {
         this.flight=null;
         this.orbit=null;
         this.moving=false;
-        this.focus(this.lens,null,this.front);
+        // Release the film's distant clipping plane without changing the
+        // field of view when somebody starts to drag or zoom in portrait.
+        this.cut=null;
+        if(this.filming){
+            this.filming=false;
+            this.focus(this.lens,null,this.front);
+        }else{
+            this.camera.near=NEAR;
+            this.camera.updateProjectionMatrix();
+        }
         this.ask();
     }
-    go(view,jump=false) {
+    goShot(title,fraction,jump=false) {
+        const cut=this.plan.film.find(s=>s[2]===title);
+        const time=blend(cut[0],cut[1],fraction);
+        this.go(filmFrame(this.plan.film,time,cut),jump,cut);
+    }
+    go(view,jump=false,cut=null) {
         this.stop();
-        if(jump || reduce()){this.place(view);return;}
-        const start=this.position.clone(), current=this.aim.clone(), lens=this.lens, front=this.front;
-        this.place(view);
-        const end=this.position.clone(),dest=this.aim.clone(), len=this.lens, endFront=this.front;
+        const start=this.position.clone(),current=this.aim.clone(),lens=this.lens,front=this.front,fov=this.camera.fov;
+        this.cut=cut;
+        this.place(view,cut?.[2]);
+        if(jump || reduce())return;
+        const end=this.position.clone(),dest=this.aim.clone(),len=this.lens,endFront=this.front,endFov=this.camera.fov;
         const dist=start.distanceTo(end);
         if(dist<.05 && current.distanceTo(dest)<.1)return;
         const a=polar(start,current), b=polar(end,dest);
-        this.position.copy(start);this.aim.copy(current);this.focus(lens,null,front);
+        this.cut=null;
+        this.position.copy(start);this.aim.copy(current);
+        this.lens=lens;this.front=front;
+        this.camera.fov=fov;this.camera.near=NEAR;
+        this.camera.updateProjectionMatrix();
         this.camera.lookAt(current);
         this.flight={
-            a,b,current,dest,lens,len,front,endFront,start:performance.now(),
+            a,b,current,dest,lens,len,front,endFront,fov,endFov,view,cut,start:performance.now(),
             duration:clamp(685+5.65*dist,680,2020),
             lift:clamp(current.distanceTo(dest)*.385,0,139)
         };
@@ -177,6 +209,8 @@ export class Navigation {
         this.driving=true;
         try {
             if(seconds!==null){
+                this.cut=null;
+                this.filming=true;
                 const shot=filmShot(this.plan.film,seconds);
                 this.place(filmFrame(this.plan.film,seconds,shot),shot[2]);
                 return;
@@ -184,6 +218,12 @@ export class Navigation {
             const f=this.flight;
             if(f){
                 const k=ease((performance.now()-f.start)/f.duration);
+                if(k===1){
+                    this.flight=null;
+                    this.cut=f.cut;
+                    this.place(f.view,f.cut?.[2]);
+                    return;
+                }
                 const lift=f.lift*Math.sin(Math.PI*k)**1.55;
                 this.aim.lerpVectors(f.current,f.dest,k);
                 this.position.setFromSphericalCoords(
@@ -191,8 +231,12 @@ export class Navigation {
                     f.a.theta+k*angle(f.b.theta-f.a.theta)
                 ).add(this.aim);
                 this.position.y+=lift;
-                this.focus(blend(f.lens,f.len,k),null,blend(f.front,f.endFront,k));
-                if(k===1)this.flight=null;
+                // The film and free cameras have different sensor fits.
+                // Blend the actual projection to arrive without a final snap.
+                this.lens=blend(f.lens,f.len,k);
+                this.front=blend(f.front,f.endFront,k);
+                this.camera.fov=blend(f.fov,f.endFov,k);
+                this.camera.updateProjectionMatrix();
                 this.constrain();
             } else if(this.orbit){
                 const o=this.orbit;

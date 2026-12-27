@@ -201,8 +201,10 @@ export class World {
         }
     }
 
-    setMotion(clock,mode,weather,second=true) {
-        this.shot=mode==='film'?this.shots.get(filmShot(this.plan.film,clock)):null;
+    setMotion(clock,mode,weather,second=true,cut=null) {
+        // Fixed views from the film keep its trees, screened car parks and
+        // reflections while the fountain and traffic run on the live clock.
+        this.shot=this.shots.get(mode==='film'?filmShot(this.plan.film,clock):cut)??null;
         this.waterTime=clock;
         const cars=traffic(this.tables,clock,mode,weather,second);
         this.poses=cars.vehicles;
