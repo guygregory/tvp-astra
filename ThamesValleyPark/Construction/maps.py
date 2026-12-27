@@ -9,6 +9,7 @@ from math import pi,sin,cos
 from shapely.geometry import Polygon,LineString
 from kit import polys
 from sitegrid import water
+from palette import ROAD_SURFACE
 ASSET=Path(__file__).resolve().parent.parent/'Assets'
 OUT=ASSET.parents[1]/'docs'/'assets'
 LIB=WORK/'export'
@@ -41,7 +42,7 @@ def sky():
         arr.append(np.clip(v,0.,1.)**.455*255.)
     write('sky.webp',np.vstack(arr),92)
 def surfaces():
-    textures=['leafy_grass','grass_ground','asphalt_02',
+    textures=['leafy_grass','grass_ground',ROAD_SURFACE,
               'concrete_pavers_02','granite_tile_04','brushed_concrete_03',
               'gravel_floor_02','pavement_03','tree_bark_03']
     out=np.zeros((1536,1536,3),np.uint8)

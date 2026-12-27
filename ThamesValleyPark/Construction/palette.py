@@ -1,5 +1,8 @@
 """Shared finish catalogue. Colours are sRGB. Each name identifies a Blender
 material and also controls the behaviour of its exported web counterpart."""
+# The web palette keeps the asphalt_02 atlas slot for both old and new models.
+# Cycles uses the original texture only for Bitumen beneath the zinc roofs.
+ROAD_SURFACE='campus_asphalt'
 finishes={}
 def put(name, rgb, rough=.65, metal=0., surface='solid', texture='', scale=1., light=0):
     finishes[name]=dict(color=rgb,rough=rough,metal=metal,kind=surface,texture=texture,scale=scale,emission=light)

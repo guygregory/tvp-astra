@@ -12,7 +12,7 @@ export async function loadMaps(done) {
     const loader=new T.TextureLoader();
     const keys=['sky','surfaces','leaf','grounds','woodland'];
     const textures=await Promise.all(keys.map(async key=>{
-        const map=await loader.loadAsync('./assets/'+key+'.webp');
+        const map=await loader.loadAsync('./assets/'+key+'.webp'+(key==='surfaces'?'?v=2':''));
         map.colorSpace=T.NoColorSpace;
         map.anisotropy=key==='surfaces'?4:key==='leaf'?2:1;
         if(key==='sky')map.wrapS=T.RepeatWrapping;

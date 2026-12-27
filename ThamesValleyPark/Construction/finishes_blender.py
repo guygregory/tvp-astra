@@ -6,7 +6,7 @@ from pathlib import Path
 from math import radians,sin,cos,pi
 import bpy
 from mathutils import Vector
-from palette import finishes
+from palette import finishes,ROAD_SURFACE
 ASSETS=Path(__file__).resolve().parent.parent/'Assets'
 SUN_AZ=300.
 SUN_EL=32.
@@ -70,6 +70,7 @@ def generate(name):
     if a['texture']:
         # Object-independent box projection. Pavers meet on adjacent meshes.
         d=a['texture']
+        if kind=='road' and d=='asphalt_02':d=ROAD_SURFACE
         coord=g.node('NewGeometry',-1530,280)
         mapping=g.node('VectorMath',-1320,280,'Repeats per metre',operation='SCALE')
         mapping.inputs['Scale'].default_value=1/a['scale']
@@ -79,7 +80,7 @@ def generate(name):
         g.link(mapping,tex)
         ref={'leafy_grass':'978359','grass_ground':'6d603d','granite_tile_04':'706455',
           'pavement_03':'7e6d5d','concrete_pavers_02':'715f4f','gravel_floor_02':'aaa69b',
-          'asphalt_02':'5a5954','brushed_concrete_03':'6a5d4c','tree_bark_03':'8e8665'}
+          'asphalt_02':'5a5954',ROAD_SURFACE:'5a5954','brushed_concrete_03':'6a5d4c','tree_bark_03':'8e8665'}
         corrected=g.node('VectorMath',-790,300,'Albedo tint',operation='MULTIPLY')
         corrected.inputs[1].default_value=tuple(c/r for c,r in zip(color[:3],to_linear(ref[d])))
         g.link(tex,corrected)

@@ -59,6 +59,8 @@ The opening rise follows the entrance sign for five seconds. The kerb, road mark
 
 The next shot shows all five buildings. It picks up the camera position and speed of the closing lake shot. In these two aerial views, the `filmGrove` mesh screens the two empty car parks beyond Building 5. The viewer hides this mesh in Explore.
 
+The road surface uses fine aggregate with continuous colour and relief across tile boundaries. `asphalt.py` bakes both `campus_asphalt` maps from the same seeded field. They are checked into `Assets/Surfaces`. To regenerate them, run `python asphalt.py` before building the packed model. The browser keeps the original `asphalt_02` slot in its material table. Run `python -c "import maps; maps.surfaces()"` to refresh that atlas without rebuilding geometry. The packed model uses the original bitumen texture only beneath the metal roofs.
+
 Each set of nine yellow bars follows the road surface and meets the inner yellow line on either side. The last set splits around the traffic island. The parking pass preserves all 241 occupied bays and varies both the vehicle shape and paint within six metres, including across adjacent decks.
 
 The Microsoft sign on Building 1 is a separate assembly. In `facades.py`, `headquarters_sign` hangs the lettering on two metal rails between the side walls of the recessed atrium. The plates and rail positions are estimated from the reference photograph. The rails clear the glass by about a metre.
