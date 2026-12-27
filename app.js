@@ -149,8 +149,8 @@ function still(index,slide=null){
     // and the first slide on phones and ultrawide displays.
     const front=slide===null && index===1;
     for(const [source,media] of frontSources)source.media=front?media:'not all';
-    if(slide!==null)poster.src='./assets/film/'+(slide+1)+'.webp?v=7';
-    else poster.src=front?frontPoster:'./assets/view'+(index+1)+'.webp?v=7';
+    if(slide!==null)poster.src='./assets/film/'+(slide+1)+'.webp?v=8';
+    else poster.src=front?frontPoster:'./assets/view'+(index+1)+'.webp?v=8';
     poster.alt=slides[slide]?.[1]||plan?.views[index]?.[1]||views[index]?.textContent.trim()||'The campus at Thames Valley Park';
 }
 function splash(open) {

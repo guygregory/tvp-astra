@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <script>
-    if (location.protocol === 'http:' && location.hostname === 'tvpastra.guygregory.com') {
+    if (location.protocol === 'http:' && location.hostname === 'tvp.guygregory.com') {
       const secure = new URL(location.href);
       secure.protocol = 'https:';
       location.replace(secure.href);
@@ -15,9 +15,9 @@
   <meta name="description" content="Take a 45-second flight over Microsoft’s UK headquarters and explore five buildings beside the Thames in Reading. An independent 3D study by Guy Gregory.">
   <meta property="og:title" content="Microsoft Campus · Thames Valley Park, Reading">
   <meta property="og:description" content="An interactive 3D model of the five buildings, gardens and lake at Thames Valley Park.">
-  <meta property="og:image" content="https://tvpastra.guygregory.com/assets/reading.jpg?v=6">
-  <meta property="og:url" content="https://tvpastra.guygregory.com/">
-  <link rel="canonical" href="https://tvpastra.guygregory.com/">
+  <meta property="og:image" content="https://tvp.guygregory.com/assets/reading.jpg?v=6">
+  <meta property="og:url" content="https://tvp.guygregory.com/">
+  <link rel="canonical" href="https://tvp.guygregory.com/">
   <meta property="og:type" content="website">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="preload" href="./assets/view2-tall.webp" media="(max-aspect-ratio:4/3)" as="image" fetchpriority="high">
@@ -133,7 +133,7 @@
       <p id="musicNote">45 seconds <span>·</span> Plays with music</p>
     </div>
     <noscript><style>#loading{display:none}</style>
-      <p>Turn on JavaScript to explore in 3D or <a href="./assets/view1.webp">see the entrance</a>.</p>
+      <p>Turn on JavaScript to explore in 3D or <a href="./assets/view1.webp?v=8">see the entrance</a>.</p>
     </noscript>
   </section>
   <aside class="tools interactive" aria-label="Camera controls">
@@ -159,7 +159,7 @@
     <div class="bookmarks">
       <div id="tip" class="interactive"><svg aria-hidden="true"><use href="#mouse"/></svg><span id="dragTip">Drag to orbit</span><i></i><span id="zoomTip">Scroll to zoom</span></div>
       <nav aria-label="Preset views">
-        <button data-view="0" title="Entrance (1)" aria-pressed="true"><img src="./assets/thumb1.webp" alt=""><span>Entrance</span></button>
+        <button data-view="0" title="Entrance (1)" aria-pressed="true"><img src="./assets/thumb1.webp?v=8" alt=""><span>Entrance</span></button>
         <button data-view="1" title="Building 1 (2)" aria-pressed="false"><img src="./assets/thumb2.webp?v=6" alt=""><span>Building 1</span></button>
         <button data-view="2" title="Building 2 (3)" aria-pressed="false"><img src="./assets/thumb3.webp" alt=""><span>Building 2</span></button>
         <button data-view="3" title="Building 3 (4)" aria-pressed="false"><img src="./assets/thumb4.webp" alt=""><span>Building 3</span></button>
@@ -201,6 +201,6 @@
   <p>The soundtrack is <a href="./assets/synergy-in-motion-003352.mp3" target="_blank" rel="noopener noreferrer"><em>Synergy in Motion</em></a>.</p>
   <p class="fine">Contains Environment Agency information under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>. Skies and surface textures from <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">Poly Haven</a>. <a href="https://github.com/guygregory/tvp-astra" target="_blank" rel="noopener noreferrer">Model, sources and credits</a>.</p>
 </dialog>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </body>
 </html>
