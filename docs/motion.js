@@ -38,13 +38,11 @@ export function pose(table,seconds) {
 }
 export function traffic(data,t,mode,environment,secondCar=true) {
     if(!environment.traffic)return {vehicles:[],arms:[0,0]};
-    const paired=mode==='film'||mode==='gate';
-    // Both saloons return to each other's exact pose after 45 seconds.
-    // In the short gate study cars enter again from beyond the frame.
-    const clock=mode==='gate'?wrap(t,17.5)-1.45:t;
-    const trace=paired ? data.gateFilm : data.gateLive;
-    const a=pose(trace,clock);
-    const b=paired ? pose(trace,clock+45) : secondCar ? pose(data.route,(t+94.25)*90/126) : null;
+    // The two cinematic saloons exchange places exactly every 45 seconds.
+    // The interactive lodge has its own traffic, independent of both laps.
+    const film=mode==='film';
+    const a=pose(film?data.gateFilm:data.gateLive,t);
+    const b=film ? pose(data.gateFilm,t+45) : secondCar ? pose(data.route,(t+94.25)*90/126) : null;
     return {vehicles:b?[a,b]:[a],arms:[8,9].map(k=>Math.max(a[k],b?.[k]||0))};
 }
 // Grid samples in east / north order. Clamp the camera to the surveyed

@@ -173,7 +173,7 @@ export class Lighting {
             u.axle.value.setComponent(i,c?.[2]||0);
             u.brake.value.setComponent(i,c?.[7]||0);
         }
-        this.halo?.userData.traffic(cars.vehicles);
+        this.halo?.userData.traffic(cars.vehicles,!!cars.paints);
         if(this.halo)this.halo.visible=u.lamps.value>.005||u.beams.value>.01||cars.vehicles.length>0;
     }
     bake(scene,world,weather) {
@@ -295,7 +295,8 @@ function haloLights(u,table) {
         void main(){
             bool rear=lampKind>1.5;
             bool car=lampKind>.5;
-            float intensity=car?(rear?max(max(brake.x,brake.y)*.61,beams*.35):beams):lamps;
+            float stop=lampKind==3.?brake.x:lampKind==4.?brake.y:max(brake.x,brake.y);
+            float intensity=car?(rear?max(stop*.61,beams*.35):beams):lamps;
             hue=(rear?vec3(1.,.063,.012):car?vec3(.827,.926,1.):vec3(1.,.707,.405))*intensity;
             vec4 p=viewMatrix*vec4(position,1.);
             float scale=screen*projectionMatrix[1][1]/max(1.,-p.z);
@@ -311,7 +312,16 @@ function haloLights(u,table) {
         }`
     }));
     sprite.frustumCulled=false;sprite.renderOrder=8;
-    sprite.userData.traffic=vehicles=>{
+    let separate=false;
+    sprite.userData.traffic=(vehicles,gate)=>{
+        // A queued car can be braking while the driver ahead accelerates.
+        // Use rear halos 3 and 4 for those independent brakes. Restore the
+        // original lamp groups when leaving the lodge demonstration.
+        if(gate!==separate){
+            separate=gate;
+            type.array.set(gate?[1,1,3,3,1,1,4,4]:[1,1,1,1,2,2,2,2],count);
+            type.needsUpdate=true;
+        }
         for(let i=0;i<vehicles.length;i++){
             const [x,y,z,,,yaw]=vehicles[i],a=Math.cos(yaw),b=Math.sin(yaw);
             let j=count+i*4;

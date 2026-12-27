@@ -40,7 +40,7 @@ const slides=[
 const posters=new Map([
     ['campus','film/2.webp?v=8'],
     ['fountain','film/6.webp?v=8'],
-    ['barriers','view-barriers.webp']
+    ['barriers','view-barriers.webp?v=2']
 ]);
 const weather=new Weather(report);
 const score=new Score(sound);
@@ -259,13 +259,14 @@ function toggleOrbit(){
 function angleGate(i){
     gateAngle=i%plan.gate.length;
     api.nav.place(plan.gate[gateAngle]);
-    gateStart=performance.now();
     write('gateName',gateAngles[gateAngle]);
     writeLink(['barriers','lodge','woodland'][gateAngle]);
     ask();
 }
 function gate(i=0){
     if(!usable())return;
+    // All three angles watch the same visit, including cars in the queue.
+    if(mode!=='gate')gateStart=performance.now();
     change('gate');
     indicate('barriers');
     angleGate(i);

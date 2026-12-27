@@ -5,6 +5,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {DURATION,filmFrame,filmShot,aerialShot,traffic,pose,angle,edgeDistance,terrain,toWeb} from '../docs/motion.js';
 import {Navigation} from '../docs/navigation.js';
+import {BarrierTraffic} from '../docs/barriers.js';
 import {Fountain} from '../docs/fountain.js';
 import {World} from '../docs/world.js';
 import {Lighting} from '../docs/lighting.js';
@@ -445,6 +446,61 @@ test('wheels roll by each hub’s travel, steer through bends and rest at the ga
         for(let k=10;k<16;++k)closeto(a[k],b[k]);
     }
 });
+function seededTraffic(seed){
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    return new BarrierTraffic(data.gateLive,random);
+}
+test('lodge traffic varies gaps, paint and direction, independently of the frame rate',()=>{
+    const stream=seededTraffic(2931148),sparse=seededTraffic(2931148);
+    const gaps=new Set(),colours=new Set(),queued=new Set();
+    let previous,cycles=0,waiting=0;
+    for(let i=0;i<=1200*20;i++){
+        const t=i/20;
+        const state=stream.sample(t);
+        if(i%137===0)assert.deepEqual(sparse.sample(t),state);
+        const {vehicles,paints,arms}=state;
+        assert.ok(vehicles.length<=2 && paints.length===vehicles.length);
+        assert.equal(new Set(paints).size,paints.length);
+        assert.ok(!paints.includes(0)||!paints.includes(7));
+        const active=stream.cars.filter(c=>c.start<=t);
+        for(const [index,p] of vehicles.entries()){
+            const car=active[index],{lane,queue}=car;
+            const id=lane.id,arm=arms[id],boom=project.booms[id];
+            const dx=p[0]-boom.pivot[0],dy=p[1]-boom.pivot[1];
+            const u=dx*Math.cos(boom.heading)+dy*Math.sin(boom.heading);
+            const v=dy*Math.cos(boom.heading)-dx*Math.sin(boom.heading);
+            assert.equal(paints[index],car.paint);
+            colours.add(car.paint);
+            if(Math.abs(u)<=2.34 && v>.32 && v<3.79)assert.ok(arm>.999);
+            if(t>=car.stop && t<car.stop+.05){
+                if(previous!==undefined)gaps.add(Math.round(10*(car.stop-previous)));
+                previous=car.stop;
+                cycles++;
+                assert.equal(arm,0);
+                assert.ok(p[6]<.01 && p[7]===1);
+            }
+            if(!queue)continue;
+            queued.add(id);
+            const dt=t-car.leader;
+            if(dt>=queue.wait && dt<queue.release){
+                waiting++;
+                assert.equal(p[6],0);
+                assert.equal(p[7],1);
+                assert.ok(u<-9.2);
+                const q=pose(data.gateLive,lane.reader-lane.behind(queue.gap));
+                for(const k of [0,1,5,10,11,12,13])closeto(p[k],q[k],1e-6);
+            }
+            if(dt>=queue.release && t<car.stop){
+                assert.ok(queue.release>lane.closed+.4);
+                assert.equal(arm,0);
+            }
+        }
+    }
+    assert.ok(cycles>60 && waiting>1000 && gaps.size>20);
+    assert.equal(colours.size,12);
+    assert.equal(queued.size,2);
+    assert.notDeepEqual(seededTraffic(1).sample(4),seededTraffic(2931148).sample(4));
+});
 test('cars stop, wait, pass under a raised arm and clear the rear bumper before closing',()=>{
     const range=0.05;
     for(const table of [data.gateLive,data.gateFilm]){
@@ -533,6 +589,25 @@ function navigation(){
     });
     return new Navigation(canvas,project,{},()=>{},()=>{});
 }
+test('both waiting cars fit the lodge cameras in portrait and landscape',()=>{
+    const nav=navigation(),stream=seededTraffic(1);
+    for(const [w,h] of [[1920,1080],[390,844],[844,323],[320,750],[1024,768]]){
+        nav.resize(w,h);
+        for(const shot of project.gate){
+            nav.place(shot);
+            nav.camera.updateMatrixWorld();
+            for(const lane of stream.lanes){
+                for(const gap of [0,7.25]){
+                    const p=pose(data.gateLive,lane.reader-lane.behind(gap));
+                    const centre=new Vector3(...toWeb(p));
+                    centre.y+=.75;
+                    centre.project(nav.camera);
+                    assert.ok(Math.abs(centre.x)<.95 && Math.abs(centre.y)<.95 && Math.abs(centre.z)<1);
+                }
+            }
+        }
+    }
+});
 test('Fountain and Campus use film framing on arrival, after resize and by direct link',()=>{
     const nav=navigation(),original=globalThis.matchMedia;
     nav.world.ground=data.ground;
@@ -604,7 +679,9 @@ test('each cut keeps one tree shape, branch count and reflection source througho
         const {coords,index}=meshData(m);
         const position=new Float32Array(index.length*3);
         index.forEach((v,i)=>{for(let k=0;k<3;k++)position[3*i+k]=coords[k][v]/m.unit;});
-        return {...m,position,stamp:new Uint8Array(index.length*4)};
+        const stamp=new Uint8Array(index.length*4);
+        if(m.name===project.car.body)index.forEach((_,i)=>{stamp[4*i]=m.palette[Math.floor(i/3)];});
+        return {...m,position,stamp};
     });
     const trees=Object.values(data).filter(d=>d.name.startsWith('place/canopy-'));
     const crowns=Object.values(data).filter(d=>d.name.startsWith('place/far-')).map(d=>({...d,rows:0}));
@@ -615,6 +692,27 @@ test('each cut keeps one tree shape, branch count and reflection source througho
         const light=new Lighting(renderer,project,{},tier);
         assert.equal(project.materials[light.u.pondId.value][0],'Pond');
         const world=new World([parts,trees,crowns,[data.lamps,data.gateFilm,data.gateLive]],project,light,tier);
+        // The barrier pair must have different body paint and its own rear
+        // brake lights. All other surfaces and the cinematic car stay intact.
+        const stock=world.library.get(project.car.body);
+        const stamp=stock.attributes.stamp.array.slice();
+        world.barriers=seededTraffic(2931148);
+        world.setMotion(6.25,'gate',day);
+        for(const [i,colour] of [6,9].entries()){
+            const changed=world.vehicles[i].geometry.attributes.stamp.array;
+            const paint=project.materials.findIndex(m=>m[0]==='Vehicle '+colour);
+            const source=project.materials.findIndex(m=>m[0]==='Vehicle 0');
+            assert.ok(changed.includes(paint));
+            assert.ok(changed.every((v,k)=>v===(k%4===0&&stamp[k]===source?paint:stamp[k])));
+        }
+        const lampKinds=()=>Array.from(light.halo.geometry.attributes.lampKind.array.slice(-8));
+        assert.deepEqual(lampKinds(),[1,1,3,3,1,1,4,4]);
+        world.setMotion(8,'film',day);
+        assert.equal(world.barriers,null);
+        assert.deepEqual(world.poses,traffic(data,8,'film',day).vehicles);
+        assert.deepEqual(lampKinds(),[1,1,1,1,2,2,2,2]);
+        assert.ok(world.vehicles.every(m=>m.geometry===stock));
+        assert.deepEqual(stock.attributes.stamp.array,stamp);
         // Droplet motion has separate tests. Only its visibility matters here.
         world.fountain.update=()=>{};
         for(const [start,,title] of project.film){

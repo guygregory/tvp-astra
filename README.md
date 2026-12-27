@@ -27,7 +27,7 @@ Choose **Explore in 3D** to start beside the Microsoft sign. Drag to orbit, righ
 
 You can still open [Building 2](https://tvp.guygregory.com/#building-2), [Building 3](https://tvp.guygregory.com/#building-3) and [Building 4](https://tvp.guygregory.com/#building-4) directly.
 
-**0** shows the whole campus. **G** opens the [two-lane barrier demonstration](https://tvp.guygregory.com/#barriers). Choose **Change view** to see the [approach in winter mist](https://tvp.guygregory.com/?weather=mist#lodge) or look across from [the woodland](https://tvp.guygregory.com/#woodland). Each car stops and waits for its own arm. The arm closes after the rear bumper clears the lane. This short demonstration repeats and defaults to daylight after dark.
+**0** shows the whole campus. **G** opens the [two-lane barrier demonstration](https://tvp.guygregory.com/#barriers). Choose **Change view** to see the [approach in winter mist](https://tvp.guygregory.com/?weather=mist#lodge) or look across from [the woodland](https://tvp.guygregory.com/#woodland). Car colours, arrival times and queues vary on each visit. A following car waits until the arm has closed, moves up to the reader and waits for its own opening. Changing the camera keeps the same traffic in view. After dark, the demonstration uses daylight.
 
 **C** starts or stops Cinematic. **O** toggles Auto orbit. **M** mutes the music. **H** hides or restores the controls. **Home** returns to the entrance. The arrow keys orbit, and **+** and **−** zoom. Select the title to return to the opening screen.
 
