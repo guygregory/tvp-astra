@@ -100,7 +100,9 @@ python stills.py
 
 The entrance still retains the photograph’s 4:3 aspect. The title uses the Building 1 bookmark. All three renders use the same camera position, direction and focal length. The 3840 × 2560 image matches the 3:2 reference. The portrait render extends the frame above and below the building, and the ultrawide render includes more of the scene at the sides. The browser selects one of the three files for the screen shape.
 
-The six bookmarks and the overview are independent of the moving cameras. The website runs the camera moves directly in the browser after the visitor chooses **Play cinematic**. The nine 1440 × 810 stills in `docs/assets/film` follow the same shot order for browsers without a renderer. Both versions start with the sign at the roundabout.
+The Blender bookmarks for the entrance and five buildings remain available through direct web links. The web player shows Entrance, Building 1, Building 5, Fountain, Barriers and Campus. Fountain uses the midpoint of the sixth shot at 27.500 s. Barriers opens the lodge demonstration. Campus uses the start of the second shot at 5.000 s. The last three thumbnails come from the two matching film stills and `docs/assets/view-barriers.webp`, captured with the first gate camera 7.250 seconds into the demonstration.
+
+The website runs the camera moves directly in the browser after the visitor chooses **Play cinematic**. The nine 1440 × 810 stills in `docs/assets/film` follow the same shot order for browsers without a renderer. Both versions start with the sign at the roundabout.
 
 The browser replaces the preview spray at the aerator with 32 jets. `docs/fountain.js` traces droplets and splashes in site coordinates and uses the same 45-second clock as the camera. Both browser renderers use these positions.
 

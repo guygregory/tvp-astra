@@ -51,7 +51,16 @@ for(const [name,bytes] of Object.entries(project.bundles)) {
 }
 const day=atmosphere('day'),night=atmosphere('night');
 const closeto=(v,w,t=1e-4)=>assert.ok(Math.abs(v-w)<=t,`${v} differs from ${w}`);
-test('six views, secondary gate cameras and five complete office meshes',()=>{
+test('the web rail uses six distinct views and supplies matching previews',()=>{
+    const page=text('index.html');
+    const buttons=[...page.matchAll(/data-view="([^"]+)"[^>]*><img src="\.\/assets\/([^"?]+)/g)];
+    assert.deepEqual(buttons.map(m=>m[1]),['entrance','building-1','building-5','fountain','barriers','campus']);
+    assert.deepEqual(buttons.map(m=>m[2]),['thumb1.webp','thumb2.webp','thumb6.webp',
+        'thumb-fountain.webp','thumb-barriers.webp','thumb-campus.webp']);
+    for(const [,,file] of buttons)assert.ok(statSync(path('assets/'+file)).size>3000);
+    assert.ok(statSync(path('assets/view-barriers.webp')).size>70000);
+});
+test('the original camera library, secondary gate cameras and five complete office meshes',()=>{
     assert.deepEqual(project.views.map(x=>x[0]),['Entrance',...Array.from({length:5},(_,i)=>'Building '+(i+1))]);
     assert.equal(project.gate.length,3);
     assert.equal(project.buildings.length,5);
@@ -524,6 +533,69 @@ function navigation(){
     });
     return new Navigation(canvas,project,{},()=>{},()=>{});
 }
+test('Fountain and Campus use film framing on arrival, after resize and by direct link',()=>{
+    const nav=navigation(),original=globalThis.matchMedia;
+    nav.world.ground=data.ground;
+    try{
+        globalThis.matchMedia=()=>({matches:false});
+        for(const [w,h] of [[1920,1080],[390,844],[844,323],[1024,768],[667,285],[1280,360]]){
+            nav.resize(w,h);
+            for(const [title,phase,time] of [['On the water',.5,27.5],['Five buildings',0,5]]){
+                nav.update(0,time);
+                const eye=nav.position.clone();
+                const filmAim=nav.aim.clone(),filmProjection=nav.camera.projectionMatrix.clone();
+                nav.goShot(title,phase,true);
+                nav.camera.updateMatrixWorld();
+                const aim=nav.aim.clone(),projection=nav.camera.projectionMatrix.clone();
+                if(w/h<=16/9){
+                    closeto(filmAim.distanceTo(aim),0);
+                    assert.ok(filmProjection.equals(projection));
+                }else if(title==='Five buildings'){
+                    const screen=p=>new Vector3(...toWeb(p)).project(nav.camera);
+                    for(const ring of project.buildings){
+                        for(const [x,y] of ring){
+                            const p=screen([x,y,18.3]);
+                            assert.ok(Math.abs(p.x)<.95 && p.y<.64);
+                        }
+                    }
+                    for(const landmark of [[-38,81,-5.02],[-100.54,54.28,-4.7]]){
+                        const p=screen(landmark);
+                        assert.ok(Math.abs(p.x)<.95 && p.y>-.57);
+                    }
+                }
+                const verify=()=>{
+                    assert.equal(nav.cut,filmShot(project.film,time));
+                    closeto(eye.distanceTo(nav.position),0);
+                    closeto(aim.distanceTo(nav.aim),0);
+                    projection.elements.forEach((v,i)=>closeto(v,nav.camera.projectionMatrix.elements[i],1e-6));
+                };
+                nav.go(project.views[5][2],true);
+                nav.goShot(title,phase);
+                const flight=nav.flight;
+                flight.start-=flight.duration*.999;
+                nav.update(.016,null);
+                closeto(eye.distanceTo(nav.position),0,.01);
+                closeto(aim.distanceTo(nav.aim),0,.01);
+                flight.start-=5;
+                nav.update(.016,null);
+                assert.equal(nav.flight,null);
+                verify();
+                nav.resize(w,h);
+                verify();
+                const fov=nav.camera.fov;
+                nav.stop();
+                assert.equal(nav.cut,null);
+                closeto(nav.camera.fov,fov);
+                nav.goShot(title,phase,true);
+                verify();
+            }
+        }
+    }finally{
+        if(original===undefined)delete globalThis.matchMedia;
+        else globalThis.matchMedia=original;
+        nav.controls.dispose();
+    }
+});
 test('each cut keeps one tree shape, branch count and reflection source throughout the move',()=>{
     // Exercise the actual layout and reflected cameras without a GPU. Only
     // the campus trees can switch between full branches and a flat crown.

@@ -20,10 +20,12 @@ Choose **Explore in 3D** to start beside the Microsoft sign. Drag to orbit, righ
 | --- | --- |
 | 1 | [Entrance sign and roundabout](https://tvp.guygregory.com/#entrance) |
 | 2 | [Building 1 and the main entrance](https://tvp.guygregory.com/#building-1) |
-| 3 | [Building 2 and its curved atrium](https://tvp.guygregory.com/#building-2) |
-| 4 | [Building 3 at the centre of the crescent](https://tvp.guygregory.com/#building-3) |
-| 5 | [Building 4 and the link](https://tvp.guygregory.com/#building-4) |
-| 6 | [Building 5 and the garden canopy](https://tvp.guygregory.com/#building-5) |
+| 3 | [Building 5 and the garden canopy](https://tvp.guygregory.com/#building-5) |
+| 4 | [Fountain](https://tvp.guygregory.com/#fountain) · A water-level view from the sixth shot |
+| 5 | [Barriers](https://tvp.guygregory.com/#barriers) · Watch cars enter and leave the rear car park |
+| 6 | [Campus](https://tvp.guygregory.com/#campus) · All five buildings and the lake from the start of the second shot |
+
+You can still open [Building 2](https://tvp.guygregory.com/#building-2), [Building 3](https://tvp.guygregory.com/#building-3) and [Building 4](https://tvp.guygregory.com/#building-4) directly.
 
 **0** shows the whole campus. **G** opens the [two-lane barrier demonstration](https://tvp.guygregory.com/#barriers). Choose **Change view** to see the [approach in winter mist](https://tvp.guygregory.com/?weather=mist#lodge) or look across from [the woodland](https://tvp.guygregory.com/#woodland). Each car stops and waits for its own arm. The arm closes after the rear bumper clears the lane. This short demonstration repeats and defaults to daylight after dark.
 

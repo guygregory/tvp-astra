@@ -103,7 +103,7 @@ export async function init(canvas,plan,{progress,manual,ask,failure,tier:overrid
                 secondCar=!climate.description|| (hour>=7&&hour<10 || hour>=15&&hour<18);
                 trafficAt=now+60000;
             }
-            world.setMotion(rolling,mode,climate,secondCar);
+            world.setMotion(rolling,mode,climate,secondCar,nav.cut);
             const refresh=light.dirty;
             if(refresh)light.bake(scene,world,climate);
             light.reflect(scene,world,camera,climate,refresh);
