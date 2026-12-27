@@ -41,7 +41,9 @@ def main():
             args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-timer-throttling'])
         page=browser.new_page(viewport=dict(width=1050,height=720),reduced_motion='reduce')
         tracks=set()
+        downloads=[]
         page.on('request',lambda r:tracks.add(r.url) if r.url.endswith('.mp3') else None)
+        page.on('response',lambda r:downloads.append(r) if r.url.endswith('.mp3') else None)
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.on('response',lambda r:errors.append(str(r.status)+' '+r.url)
                 if not r.ok and r.url.startswith(url) and not 300<=r.status<400 else None)
@@ -89,7 +91,7 @@ def main():
         song=get('#guide a[href$=".mp3"]')
         expect(song).to_have_text('Synergy in Motion')
         song_url=song.evaluate('a=>a.href')
-        assert song_url==url+'assets/synergy-in-motion.mp3'
+        assert song_url==url+'assets/synergy-in-motion-003352.mp3'
         click('#dismiss')
         assert page.evaluate('music.length')==0
         assert page.evaluate("document.querySelectorAll('[id]').length === new Set(Array.from(document.querySelectorAll('[id]'),el=>el.id)).size")
@@ -131,6 +133,8 @@ def main():
             duration:n.buffer.duration,t:n.context.currentTime,channels:n.buffer.numberOfChannels
         }}''')
         assert tracks=={song_url}
+        # Both takes have identical sizes and durations. Check the actual cue.
+        assert len(downloads)==1 and downloads[0].body()==(ROOT/'docs/assets/synergy-in-motion-003352.mp3').read_bytes()
         assert info['start']==0 and info['end']==45 and info['rate']==1,info
         assert 45<=info['duration']<45.1 and info['channels']==2
         if options.loop:

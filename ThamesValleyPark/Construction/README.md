@@ -39,7 +39,7 @@ blender -b --factory-startup -P render.py
 
 A separate environment with the official `bpy` 4.5.18 Python wheel can also run the two Blender scripts. For example, use that interpreter with `stage.py -- --validate --out ../Thames_Valley_Park.blend`. The two Python environments can use different NumPy versions. The last command, `render.py` with no frames specified, checks the packed scene and exits.
 
-The build writes intermediate meshes to `.work`. Run the steps in order after a clean checkout. The project uses local assets and builds without a live weather feed. The packed cue is [Synergy in Motion](../Assets/Audio/Synergy-in-Motion.wav), 48 kHz stereo, exactly 2,160,000 sample frames. It uses the first 45 seconds of the [web MP3](../../docs/assets/synergy-in-motion.mp3) at its original speed.
+The build writes intermediate meshes to `.work`. Run the steps in order after a clean checkout. The project uses local assets and builds without a live weather feed. The packed cue is [Synergy in Motion](../Assets/Audio/Synergy-in-Motion.wav), 48 kHz stereo, exactly 2,160,000 sample frames. It uses the first 45 seconds of the [web MP3, take 003352](../../docs/assets/synergy-in-motion-003352.mp3) at its original speed.
 
 ## Make a change
 

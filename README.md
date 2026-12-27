@@ -70,7 +70,7 @@ See the [construction and testing notes](ThamesValleyPark/Construction/README.md
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See the [derived database and coordinate notes](ThamesValleyPark/Construction/Data/README.md).
 - Contains Environment Agency information © Environment Agency and/or database right under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 - [Poly Haven material and sky credits](ThamesValleyPark/References/Materials.csv), CC0. [Three.js licence](docs/vendor/three-LICENSE.txt).
-- *Synergy in Motion* is available as the [web MP3](docs/assets/synergy-in-motion.mp3) and [48 kHz stereo WAV](ThamesValleyPark/Assets/Audio/Synergy-in-Motion.wav). The interactive tour and the packed scene play the same 45 seconds.
+- *Synergy in Motion* is available as the [web MP3](docs/assets/synergy-in-motion-003352.mp3) and [48 kHz stereo WAV](ThamesValleyPark/Assets/Audio/Synergy-in-Motion.wav). The interactive tour and the packed scene play the same 45 seconds.
 - Microsoft and its logo are trademarks of the Microsoft group of companies. Fonts and source brand documents are excluded. The title is finished artwork. Browser controls use locally installed Segoe faces when available.
 
 An independent visualisation by [Guy Gregory](https://github.com/guygregory). This is not a Microsoft publication.

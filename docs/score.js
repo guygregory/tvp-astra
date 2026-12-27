@@ -12,7 +12,7 @@ export class Score {
     }
     preload(){
         if(!this.download){
-            this.download=fetch('./assets/synergy-in-motion.mp3')
+            this.download=fetch('./assets/synergy-in-motion-003352.mp3')
                 .then(r=>{if(!r.ok)throw Error('Music unavailable');return r.arrayBuffer();})
                 .then(async bytes=>{
                     // Decode during loading without opening a device or
