@@ -80,6 +80,8 @@ def main():
                 assert actual==list(size),(path,actual,size)
         expect(get('#start')).to_be_visible(timeout=60000)
         expect(get('#explore')).to_contain_text('Explore in 3D')
+        road=page.evaluate((ROOT/'tests'/'roads.js').read_text())
+        assert road['band']<18 and road['grain']>4,('Asphalt striping or missing texture',road)
         expect(get('#viewer a[href*="openstreetmap.org"]')).to_have_count(0)
         if options.graphics!='portable':
             delta=page.evaluate((ROOT/'tests'/'sky.js').read_text())
