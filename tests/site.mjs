@@ -113,6 +113,45 @@ test('roundabout sign has a single 6.03 m facing sheet on each side',()=>{
     assert.equal(widths.length,8);
     assert.equal(new Set(faces.flat()).size,8);
 });
+test('entrance island has a lit keep-left arrow on both approaches and yellow flanks',()=>{
+    const d=geometry.find(m=>m.name==='gateway');
+    const {coords:[xs,ys,zs],index}=meshData(d);
+    // Work in metres along and across the splitter island in gateway.py.
+    const c=Math.cos(-.143),s=Math.sin(-.143);
+    const points=xs.map((x,i)=>{
+        const east=x/d.unit+208.595,north=ys[i]/d.unit+41.51;
+        return new Vector3(s*east-c*north,c*east+s*north-3.92,zs[i]/d.unit+3.994);
+    });
+    const post=[];
+    d.palette.forEach((m,i)=>{
+        const face=index.slice(3*i,3*i+3).map(j=>points[j]);
+        if(face.every(p=>Math.hypot(p.x,p.y)<.30 && p.z>0))
+            post.push([...face,project.materials[m][0]]);
+    });
+    const {ray}=new Raycaster(),hit=new Vector3();
+    // A ray from inside the casing should hit just one finish, with no
+    // remnant of the old post or overlapping sheet under a marking.
+    function sample(x,z,dx,dy,finish){
+        ray.origin.set(x,0,z);
+        ray.direction.set(dx,dy,0);
+        const names=new Set();
+        for(const [a,b,c,name] of post)
+            if(ray.intersectTriangle(a,b,c,false,hit))names.add(name);
+        assert.deepEqual([...names],['Bollard '+finish],`At ${x}, ${z} towards ${dx}, ${dy}`);
+    }
+    for(const side of [-1,1]){
+        const front=(x,z,name)=>sample(side*x,z,0,-side,name);
+        front(-.070,.695,'opal'); // Arrow tip
+        front(.055,.817,'opal');  // Shaft
+        front(.064,.694,'blue');
+        front(-.061,.824,'blue');
+        for(const x of [-.124,.124])for(const z of [.640,.884])front(x,z,'stud');
+        front(0,.42,'yellow');
+        for(const z of [.25,.80])sample(0,z,side,0,'yellow');
+    }
+    for(const label of ['opal','blue','yellow'])
+        assert.equal(project.materials.find(m=>m[0]==='Bollard '+label)[2],'lamp');
+});
 test('Building 1 has two side-mounted rails, an open canopy and a flush revolving door',()=>{
     const d=geometry.find(m=>m.name==='office1');
     const {coords:[xs,ys,zs],index}=meshData(d);

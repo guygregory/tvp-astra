@@ -89,6 +89,8 @@ python publish_geometry.py
 
 The `campus`, `landscape` and `reading` bundles use gzip and a small directory of typed arrays. Geometry and camera data remain in site coordinates. The browser unpacks these arrays in workers. It chooses a subset of each mesh according to distance and screen size. The projected tree library has separate coverage for leaves and dormant wood. The WebGL shaders and the software renderer use the same palette, source meshes and motion data.
 
+During web export, [splitter.py](splitter.py) replaces the four simple boxes on the entrance island with a moulded keep-left bollard. The two approach faces and yellow side panels light up with the streetlights. This step leaves the packed film scene unchanged.
+
 For new bookmark images only, run
 
 ```sh

@@ -8,7 +8,8 @@ The loader and materials in docs/ are the other half of this format.
 import gzip,sys,json,struct
 from pathlib import Path
 import numpy as np
-from palette import finishes
+from palette import finishes, put
+from splitter import web_splitter
 from views import OVERVIEW,TEST
 from sitegrid import buildings,foot
 from wheels import BODY,WHEEL,HUBS,rolling_path
@@ -17,6 +18,13 @@ SOURCE=HERE/'.work'/'export'
 SITE=HERE/'.work'/'site'
 OUT=HERE.parents[1]/'docs'/'assets'
 OUT.mkdir(parents=True,exist_ok=True)
+# The entrance diffuser uses the same dusk switch as the street lights.
+# Append web finishes so existing Blender material indices stay unchanged.
+put('Bollard opal', 'f5f5f3', .49, surface='lamp')
+put('Bollard yellow', 'ffc309', .42, surface='lamp')
+put('Bollard blue', '132d76', .42, surface='lamp')
+put('Bollard stud', '434341', .48, surface='sign')
+put('Bollard green', '37732b', .48, surface='sign')
 K=list(finishes)
 catalogue=json.loads((SOURCE/'catalogue.json').read_text())
 poses=np.load(SOURCE/'placements.npz')
@@ -61,7 +69,7 @@ def silhouette(key,p,m,tier):
         needed|=np.isin(m,[i for i,k in enumerate(K) if finishes[k]['kind']=='sign'])
     elif key=='gateway':
         needed=(area>.043)|np.isin(name,['Monument panel','Satin plinth','Weathered oak'])
-        needed|=np.isin(m,[i for i,k in enumerate(K) if finishes[k]['kind']=='sign'])
+        needed|=np.isin(m,[i for i,k in enumerate(K) if finishes[k]['kind']=='sign' or k.startswith('Bollard ')])
     elif key=='gate':
         needed=(area>.014)|np.isin(name,['Hut grey','Hut glass'])
     elif key in ('lake','court'):needed=(area>.22)|np.isin(name,['Water','Lake','Accessible'])
@@ -168,6 +176,8 @@ def groups():
         ao_path=SOURCE/('ao-'+key+'.npz')
         ao=seamless_ao(p,m,np.load(ao_path)['ao']) if ao_path.exists() else None
         uv=a['uv'] if 'uv' in a else None
+        if key=='gateway':
+            p,m,d,ao=web_splitter(p,m,d,ao,K)
         if key in ['city','valley','terrain','court','neighbours','trees']:
             # Divide the context for frustum, distance and shadow culling.
             size={'city':512,'valley':512,'terrain':146,'court':135,'neighbours':262,'trees':165}[key]
