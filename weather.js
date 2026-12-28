@@ -56,7 +56,8 @@ function conditions(c) {
     return {cloud,rain:raining?Math.max(.27,amount):0,snow:snowing?Math.max(.32,amount):0,
         wet:raining?Math.max(.62,amount):snowing?.21:foggy?.24:0,mist,
         wind:c.wind_speed_10m||0,bearing:c.wind_direction_10m||0,
-        description,temperature:Math.round(c.temperature_2m),
+        // Keep the sign visible near freezing, where rounding could show 0 °C on ice.
+        description,temperature:Math.abs(c.temperature_2m)<1?c.temperature_2m:Math.round(c.temperature_2m),
         icon:snowing?'snow':raining?'rain':foggy?'mist':cloud>.64?'cloud':'sun'};
 }
 export function atmosphere(name, record, now=new Date()) {
@@ -67,6 +68,8 @@ export function atmosphere(name, record, now=new Date()) {
         Object.assign(data,solar,record?conditions(record):{cloud:.34,description:'Local daylight',icon:'live'});
         if (data.altitude<0 && data.icon==='sun')data.icon='moon';
     } else Object.assign(data,scenes[name]||scenes.day);
+    // A live snow shower can fall above freezing. Use the observation itself.
+    data.frozen=name==='snow' || (name==='live' && Number.isFinite(record?.temperature_2m) && record.temperature_2m<0);
     data.day=ease(-7.2,5.5,data.altitude);
     data.lamps=1-ease(-1,5.13,data.altitude);
     data.lamps=Math.max(data.lamps,data.mist*.57,.34*data.rain);

@@ -10,7 +10,7 @@ const column=(values,index)=>values.slice(index*5,index*5+5);
 
 export async function loadMaps(done) {
     const loader=new T.TextureLoader();
-    const keys=['sky','surfaces','leaf','grounds','woodland'];
+    const keys=['sky','surfaces','leaf','grounds','woodland','ice'];
     const textures=await Promise.all(keys.map(async key=>{
         const map=await loader.loadAsync('./assets/'+key+'.webp'+(key==='surfaces'?'?v=2':''));
         map.colorSpace=T.NoColorSpace;
@@ -42,6 +42,8 @@ export class Lighting {
     constructor(renderer, plan, maps, tier) {
         this.renderer=renderer;
         this.tier=tier;
+        // Leave GPU memory free for the summer tour until ice is needed.
+        this.ice=maps.ice;
         const lite=tier===0;
         const size=Math.min(renderer.capabilities.maxTextureSize,tier===2?4096:lite?1024:2048);
         const depth=new T.DepthTexture(size,size,T.UnsignedIntType);
@@ -56,6 +58,7 @@ export class Lighting {
             mistColour:uniform(new V3()),solar:uniform(0),sunPower:uniform(0),
             cloud:uniform(.26),sunset:uniform(0),daylight:uniform(1),lamps:uniform(0),
             obscurity:uniform(0),rain:uniform(0),snow:uniform(0),wet:uniform(0),
+            frozen:uniform(false),ice:uniform(null),
             leaf:uniform(1),autumn:uniform(0),time:uniform(0),wind:uniform(new T.Vector2()),
             phase:uniform(0),shade:uniform(depth),depthStep:uniform(1/size),
             lightSpace:uniform(new T.Matrix4()),shadowOn:uniform(0),
@@ -130,7 +133,7 @@ export class Lighting {
     set(s) {
         const u=this.u;
         const key=[Math.round(s.azimuth*2),Math.round(s.altitude*2),Math.round(s.crown*20),
-                   Math.round(s.day*30),Math.round(s.cloud*10),s.wet,s.snow,s.mist,s.traffic].join('/');
+                   Math.round(s.day*30),Math.round(s.cloud*10),s.wet,s.snow,s.frozen,s.mist,s.traffic].join('/');
         if(key!==this.key){this.key=key;this.dirty=true;}
         const d=s.day,over=ease((s.cloud-.24)/.79);
         const set=ease(1-Math.abs(s.altitude-2.68)/14.5);
@@ -155,6 +158,8 @@ export class Lighting {
         u.leaf.value=s.crown;
         u.autumn.value=s.autumn;
         u.snow.value=s.snow;
+        u.frozen.value=s.frozen;
+        u.ice.value=s.frozen?this.ice:null;
         u.rain.value=s.rain;
         u.parked.value=s.traffic?1:.12;
         u.beams.value=s.headlights;
@@ -225,7 +230,7 @@ export class Lighting {
     reflect(scene,world,camera,weather,force) {
         const u=this.u,r=this.renderer,p=camera.position;
         u.useMirror.value=0;
-        if(!this.mirror)return;
+        if(!this.mirror || weather.frozen)return;
         // Keep the same reflection source through each camera move. In
         // particular, Roofscape starts outside the free camera's 156 m limit.
         if(world.shot && !world.shot.reflect)return;

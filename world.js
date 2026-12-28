@@ -268,7 +268,7 @@ export class World {
         for(const arm of this.actors)arm.visible=main;
         const field=this.frustum;
         if(!probe)field.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-        this.plume.visible=(main || pass==='mirror') && eye.distanceToSquared(WATER)<360*360 &&
+        this.plume.visible=!weather.frozen && (main || pass==='mirror') && eye.distanceToSquared(WATER)<360*360 &&
             field.intersectsSphere(SPRAY_BOUNDS);
         if(this.plume.visible){
             const p=camera.position;

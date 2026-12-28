@@ -324,7 +324,7 @@ function tick(now){
         return;
     }
     const moving=touring() || api.nav.flight || api.nav.orbit || api.nav.moving;
-    const effects=environment.rain || environment.snow || mode==='gate' || selected==='fountain';
+    const effects=environment.rain || environment.snow || mode==='gate' || (selected==='fountain' && !environment.frozen);
     const hz=api.tier===0?(moving||effects?24:12):moving?60:effects?36:reduced.matches?10:24;
     if(dirty || elapsed>=1000/hz-.7){
         try{

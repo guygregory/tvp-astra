@@ -8,7 +8,7 @@ const shadowSize=1536, capacity=1200000;
 const frame=(exe,location,array)=>new Float32Array(exe.memory.buffer,location,array.length).set(array);
 
 export async function software(canvas){
-    const r=await fetch('./portable.wasm?v=5');
+    const r=await fetch('./portable.wasm?v=6');
     if(!r.ok)throw Error('Software graphics unavailable');
     const {instance}=await WebAssembly.instantiate(await r.arrayBuffer());
     return new Portable(canvas,instance.exports);
@@ -24,7 +24,6 @@ class Portable {
         this.top=Number(exe.__heap_base.value);
         this.state=this.reserve(512);
         this.palette=this.reserve(256*32);
-        this.images=this.reserve(20);
         this.sun=this.reserve(shadowSize*shadowSize*4);
         this.cbuf=this.reserve(4*capacity);
         this.base=this.reserve(12*capacity);
@@ -61,15 +60,16 @@ class Portable {
         const src=document.createElement('canvas');
         const c=src.getContext('2d',{willReadFrequently:true});
         const images=[
-            ['woodland',1024,512],['leaf',512,512],['sky',1536,1152],['surfaces',768,768],['grounds',1024,1024]
+            ['woodland',1024,512],['leaf',512,512],['sky',1536,1152],['surfaces',768,768],['grounds',1024,1024],
+            ['ice',1536,384]
         ].map(([key,w,h])=>{
             src.width=w;src.height=h;
             c.drawImage(maps[key].image,0,0,w,h);
             return this.upload(c.getImageData(0,0,w,h).data);
         });
         src.width=src.height=1;
-        new Uint32Array(this.exe.memory.buffer,this.images,5).set(images);
-        this.exe.configure(this.state,this.palette,this.images,this.sun,this.base,this.saved);
+        const textures=this.upload(new Uint32Array(images));
+        this.exe.configure(this.state,this.palette,textures,this.sun,this.base,this.saved);
     }
     setSize(w,h){
         if(w*h>capacity)throw new Error('Canvas too large');
@@ -89,7 +89,8 @@ class Portable {
             u.leaf.value,u.autumn.value,u.snow.value,u.obscurity.value,u.wet.value,u.lamps.value,
             u.beams.value,u.parked.value,u.time.value,u.arm.value.x,u.arm.value.y,
             u.plinthId.value,u.panelId.value,u.glassId.value,
-            ...pair(u.carA.value,0),...pair(u.carB.value,1),u.railingId.value,...this.storeys
+            ...pair(u.carA.value,0),...pair(u.carB.value,1),u.railingId.value,...this.storeys,
+            u.frozen.value?u.pondId.value:-1
         ];
         frame(gl,this.state,state);
         world.root.updateMatrixWorld(true);
