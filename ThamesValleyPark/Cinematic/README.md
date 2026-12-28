@@ -1,6 +1,6 @@
 # Thames Valley Park cinematic
 
-[**Download the 1080p film**](https://github.com/guygregory/tvp-astra/releases/download/v1.1.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.1.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [Download the smaller preview](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Cinematic/Thames-Valley-Park-Preview.mp4) · [Open the interactive tour](https://tvp.guygregory.com/)
+[**Download the 1080p film**](https://github.com/guygregory/tvp-astra/releases/download/v1.2.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.2.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [Download the smaller preview](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Cinematic/Thames-Valley-Park-Preview.mp4) · [Open the interactive tour](https://tvp.guygregory.com/)
 
 The 45-second film follows nine cameras around the campus. Blender Cycles rendered the 1,080 frames at 1920 × 1080. A separate pass adds the fountain spray, reflections and ripples. Both HD downloads run at 24 fps with 48 kHz stereo sound.
 
@@ -13,6 +13,8 @@ The tour starts on the freestanding sign at the roundabout. All five buildings c
 The [timing sheet](Thames-Valley-Park-Scene-Times.csv) gives the exact cuts in seconds, milliseconds and frames. The [Audacity labels](Thames-Valley-Park-Audacity-Labels.txt) mark the same nine regions from the start of the soundtrack. The opening screen sits outside the 45-second edit.
 
 ## Film editions
+
+[v1.2.0](https://github.com/guygregory/tvp-astra/releases/tag/v1.2.0) replaces the repeating dark line on the roads with fine asphalt grain. Shots 1, 3, 5 and 7 were rendered again. Both formats reuse shots 2, 4, 6, 8 and 9 and the full soundtrack from v1.1.0. The camera moves and cut times are unchanged.
 
 In [v1.1.0](https://github.com/guygregory/tvp-astra/releases/tag/v1.1.0), the grass around the entrance sign is green in the opening shot and across the lake in shot 8. Shots 2, 8 and 9 show the [surrounding landscape](Horizon/README.md) with local terrain, rooftops and tree lines. Both formats retain the original video from 10.000 to 35.000 seconds and all 45 seconds of audio without re-encoding.
 

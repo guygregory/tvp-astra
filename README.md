@@ -8,7 +8,7 @@ An independent exterior study of the five buildings around the lake at Thames Va
 
 ## Visit the campus
 
-[Download the 45-second film in 1080p](https://github.com/guygregory/tvp-astra/releases/download/v1.1.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.1.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [See all nine shots and exact cut times](ThamesValleyPark/Cinematic/README.md) · [Open the live 3D tour](https://tvp.guygregory.com/)
+[Download the 45-second film in 1080p](https://github.com/guygregory/tvp-astra/releases/download/v1.2.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.2.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [See all nine shots and exact cut times](ThamesValleyPark/Cinematic/README.md) · [Open the live 3D tour](https://tvp.guygregory.com/)
 
 The welcome screen and the [Building 1 preset](https://tvp.guygregory.com/#building-1) share a straight-on view of the main entrance. Portrait screens show more sky and foreground so both wings stay visible. Choose **Play cinematic** to start the 45-second tour with *Synergy in Motion*. The camera rises beside the freestanding Microsoft sign at the roundabout, then cuts to all five buildings around the lake. The camera and music share a clock. Select the speaker or press **M** to mute or restore the music.
 
