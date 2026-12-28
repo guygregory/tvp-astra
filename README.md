@@ -35,6 +35,8 @@ You can still open [Building 2](https://tvp.guygregory.com/#building-2), [Buildi
 
 The lighting menu offers daylight, golden hour, night, rain, winter mist and snow. [Live in Reading](https://tvp.guygregory.com/?weather=live#building-1) follows the local clock, sun position and season. It uses [Open-Meteo](https://open-meteo.com/) for current conditions at the campus. It never needs the visitor’s location. The browser keeps recent reports for short outages. If the service is unavailable the sun still follows local time and the menu reports the weather status.
 
+Choose [Snow](https://tvp.guygregory.com/?weather=snow#fountain) to see the lake frozen and the fountain switched off. In Live in Reading the lake freezes below 0 °C and the fountain resumes at 0 °C or above. The river stays open.
+
 At night, the ground floors of Buildings 1, 4 and 5 stay lit. The upper floors and the interiors of Buildings 2 and 3 stay dark. These [illustrative settings](docs/offices.js) apply to whole floors and leave entrance, path and street lighting independent.
 
 During daylight one or two cars move through the grounds. After sunset the roads are quiet. Headlights respond to low sun and poor visibility. Street lamps, illuminated windows and reflections change with the light. Traffic is simulated. There is no live vehicle feed.

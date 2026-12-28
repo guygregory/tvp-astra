@@ -174,6 +174,8 @@ uniform float layer;
 uniform samplerCube environment;
 uniform float useEnvironment;
 uniform sampler2D lakeMirror;
+uniform bool frozen;
+uniform sampler2D ice;
 uniform mat4 mirrorSpace;
 uniform float useMirror;
 uniform float capturing;
@@ -380,6 +382,26 @@ void main(){
                 lit+=vec3(1.,.765,.49)*lamps*glow*ao;
             }
         }
+    }else if(water && frozen && abs(detail.w-pondId)<.25){
+        // Match the 192 x 48 metre frost map in maps.py. Scatter skylight
+        // through the ice instead of reflecting a moving lake surface.
+        vec2 uv=vec2(128.+.8*point.x-.6*point.z, -.8*point.z-.6*point.x-64.)/vec2(192.,48.);
+        float frost=texture2D(ice,uv).r;
+        // Resolve fine crystals at the shore without shimmer from above.
+        float footprint=length(fwidth(point.xz));
+        float grain=(noise2(point.xz*12.)-.5)*(1.-smoothstep(.046,.135,footprint));
+        grain+=(noise2(point.xz*47.)-.5)*(1.-smoothstep(.009,.044,footprint));
+        frost=sat(frost+.114*grain);
+        float dust=snow*smoothstep(.28,.76,frost);
+        vec3 sheet=mix(vec3(.109,.254,.356),vec3(.69,.824,.898),frost);
+        sheet=mix(sheet,vec3(.905,.947,1.),dust);
+        float sheen=(.048+.39*edge)*(1.-.82*dust);
+        lit=mix(sheet*illumination,mistColour,sheen);
+        float glint=pow(sat(dot(sunRay,reflect(-eye,N))),94.);
+        lit+=glint*sunTint*sunPower*direct*(1.-frost)*.49;
+        // Occlusion at the base of the stationary aerator.
+        float radius=length(point.xz-vec2(-38.,-81.));
+        lit*=.61+.39*smoothstep(.61,.91,radius);
     }else if(water) {
         vec2 p=point.xz;
         float len=length(p-vec2(-38.,-81.));

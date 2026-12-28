@@ -23,6 +23,7 @@ typedef struct {
     Car cars[2];
     float railingId;
     Office offices[5];
+    float frozenPondId;
 } State;
 _Static_assert(sizeof(State)<=512,"Increase the renderer state buffer in portable.js");
 enum {
@@ -82,7 +83,7 @@ static inline float random(int x,int y) {
 static State *s;
 static Paint *paints;
 static Pixel *samples;
-static u32 *image,*maps[5];
+static u32 *image,*maps[6];
 static float *sunmap;
 static int W,H,shadow,shadows;
 static Pixel *steady;
@@ -93,7 +94,7 @@ API void configure(State *state, Paint *palette, u32 **textures, float *depth, P
     steady=surface;backdrop=saved;
     s=state;
     paints=palette;
-    for(int k=0;k<5;k++)maps[k]=textures[k];
+    for(unsigned k=0;k<sizeof(maps)/sizeof(*maps);k++)maps[k]=textures[k];
     sunmap=depth;
 }
 API void begin(int w,int h,float fx,float fy,float near,Pixel *buf,u32 *out,int pass,int cast){
@@ -333,6 +334,24 @@ static inline float storeyLight(const Office *office,float y){
     if(y<office->ceilings.z)return office->on.z;
     return y<office->ceilings.w?office->on.w:0.f;
 }
+// The software copy of the frost map has eight samples per metre. Use
+// bilinear filtering so the fixed ice sheet stays smooth close to the pier.
+static inline float frostAt(V p){
+    float u=8.f*(128.f+.8f*p.x-.6f*p.z)-.5f;
+    float v=8.f*(112.f+.6f*p.x+.8f*p.z)-.5f;
+    if(u<0.f||v<0.f||u>=1535.f||v>=383.f)return .84f;
+    const u32 *row=maps[5]+(int)v*1536+(int)u;
+    float a=r(row[0])+(r(row[1])-r(row[0]))*frac(u);
+    float b=r(row[1536])+(r(row[1537])-r(row[1536]))*frac(u);
+    return a+(b-a)*frac(v);
+}
+static inline float iceGrain(float u,float v){
+    int i=(int)FLOOR(u),j=(int)FLOOR(v);
+    float x=ease(0,1,frac(u)),y=ease(0,1,frac(v));
+    float a=random(i,j)*(1.f-x)+random(i+1,j)*x;
+    float b=random(i,j+1)*(1.f-x)+random(i+1,j+1)*x;
+    return a+(b-a)*y-.5f;
+}
 static inline V shade(V p,V ray,float distance,Pixel cell){
     int id=cell.stamp&255,actor=(cell.stamp>>16)&255,building=cell.stamp>>24;
     const Office *office=building?&s->offices[building-1]:0;
@@ -386,7 +405,19 @@ static inline V shade(V p,V ray,float distance,Pixel cell){
     if(glass||kind==WATER||kind==PAINT||(ground&&s->wet>.01f&&kind==ROAD)){
         float cos=sat(-dot(ray,n)),edge=1.f-cos;edge*=edge;edge*=edge;
         V ref=plus(ray,times(n,2.f*cos));
-        if(kind==WATER){
+        if(id==(int)s->frozenPondId){
+            float frost=frostAt(p);
+            float footprint=distance/(sy*MAX(.01f,cos));
+            if(footprint<.135f)
+                frost=sat(frost+.114f*iceGrain(p.x*12.f,p.z*12.f)*(1.f-ease(.046f,.135f,footprint)));
+            float dust=s->snow*ease(.28f,.76f,frost);
+            V sheet=lerp(V3(.109f,.254f,.356f),V3(.69f,.824f,.898f),frost);
+            sheet=lerp(sheet,V3(.905f,.947f,1.f),dust);
+            float sheen=(.048f+.39f*edge)*(1.f-.82f*dust);
+            lit=lerp(mul(sheet,lighting),s->mist,sheen);
+            float x=p.x+38.f,z=p.z+81.f;
+            lit=times(lit,.61f+.39f*ease(.61f,.91f,ROOT(x*x+z*z)));
+        }else if(kind==WATER){
             float wave=random((int)FLOOR(p.x*4.f+s->t*.412f),(int)FLOOR(p.z*16.f))-.5f;
             ref.y+=.27f*wave;
             lit=lerp(times(lit,.61f),reflectLight(ref),.294f+edge*.61f);
@@ -442,8 +473,8 @@ API void present(int mode){
             V p=plus(origin,times(direction,depth));
             if(mode==2 && hit.z==steady[i].z) {
                 if(hit.z<=0.f){image[i]=backdrop[i];continue;}
-                int kind=(int)paints[hit.stamp&255].kind;
-                if(kind!=WATER && kind!=STATUS &&
+                int id=hit.stamp&255,kind=(int)paints[id].kind;
+                if((kind!=WATER || id==(int)s->frozenPondId) && kind!=STATUS &&
                    (kind!=ROAD || (!nearVehicle(p,0) && !nearVehicle(p,1)))){
                     image[i]=backdrop[i];continue;
                 }

@@ -139,4 +139,49 @@ def ground_maps():
     park=1.-.783*blur(q,.18)-.217*blur(q,1.24)
     write('grounds.webp',np.dstack((occ,light,park))*255.,lossless=True)
 
-if __name__=='__main__':sky();surfaces();ground_maps()
+def lake_ice():
+    """Static frost density across the surveyed lake, at 16 samples per metre."""
+    # Rotate along the lake's long axis to fit a 192 x 48 metre strip. The
+    # same transform in both renderers keeps the ice attached to the banks.
+    scale=16
+    w,h=192*scale,48*scale
+    def pixel(e,n):
+        return np.rint([(.8*e+.6*n+128)*scale,(112+.6*e-.8*n)*scale]).astype(np.int32)
+    shore=np.zeros((h,w),np.uint8)
+    cv2.fillPoly(shore,[np.array([pixel(*p) for p in water(146466751).exterior.coords])],1)
+    cv2.circle(shore,pixel(-38,81),round(.55*scale),0,-1)
+    distance=cv2.distanceTransform(shore,cv2.DIST_L2,5)/scale
+    rng=np.random.default_rng(1267)
+
+    def noise(length,width):
+        grid=rng.standard_normal((round(48/width),round(192/length)),dtype=np.float32)
+        return cv2.resize(grid,(w,h),interpolation=cv2.INTER_CUBIC)
+
+    # Fine windblown powder follows broader, uneven bands of frost.
+    y,x=np.indices(shore.shape,dtype=np.float32)
+    grain=noise(3,.46)*.053+noise(1.2,.19)*.041+noise(.38,.08)*.028
+    grain=cv2.remap(grain,x,y+scale*(noise(10,7)*.9+noise(2,2)*.09),
+                    cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
+    frost=.43+.089*noise(11,6)+.065*noise(4,2)+.053*noise(1,1)+grain
+    frost+=.37*np.exp(-distance/1.48)
+
+    # Sparse stress fractures in the sheet, with short tapered branches.
+    lines=np.zeros_like(shore)
+    def fissure(start,angle,length,branch=True):
+        p=start
+        for i in range(length):
+            angle+=rng.normal(0,.105)
+            q=p+rng.uniform(.23,.72)*scale*np.array([cos(angle),sin(angle)])
+            value=(116 if branch else 68)*(1-i/length)**.5
+            cv2.line(lines,tuple(p.astype(int)),tuple(q.astype(int)),int(value),1,cv2.LINE_AA)
+            if branch and rng.random()<.095:
+                fissure(q,angle+rng.choice([-1,1])*rng.uniform(.61,1.33),int(rng.integers(4,14)),False)
+            p=q
+    locations=np.argwhere(distance>2)
+    for i in rng.choice(len(locations),46,replace=False):
+        fissure(locations[i,::-1],rng.uniform(0,2*pi),int(rng.integers(12,43)))
+    frost+=lines/255.
+    frost[distance==0]=.84
+    write('ice.webp',255*frost,87)
+
+if __name__=='__main__':sky();surfaces();ground_maps();lake_ice()

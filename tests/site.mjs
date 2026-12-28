@@ -746,7 +746,8 @@ test('each cut keeps one tree shape, branch count and reflection source througho
         getRenderTarget(){},setRenderTarget(){},render(){}};
     const nav=navigation(),camera=nav.camera;
     for(const tier of [0,1,2]){
-        const light=new Lighting(renderer,project,{},tier);
+        const ice={};
+        const light=new Lighting(renderer,project,{ice},tier);
         assert.equal(project.materials[light.u.pondId.value][0],'Pond');
         const world=new World([parts,trees,crowns,[data.lamps,data.gateFilm,data.gateLive]],project,light,tier);
         // The barrier pair must have different body paint and its own rear
@@ -812,6 +813,27 @@ test('each cut keeps one tree shape, branch count and reflection source througho
             world.setMotion(time,'free',day,false);
             light.reflect(null,world,camera,day,false);
             assert.equal(light.u.useMirror.value,Number(tier>0 && mirror));
+        }
+        // A live refresh can cross zero while the camera, sun and weather
+        // code stay fixed. Both the cached backdrop and the spray must follow.
+        nav.update(0,27.5);
+        camera.updateMatrixWorld();
+        const noon=new Date('2026-12-28T12:00:00Z');
+        for(const temp of [0,-.1,0]){
+            const live=atmosphere('live',{temperature_2m:temp,weather_code:0,cloud_cover:0,precipitation:0},noon);
+            const previous=light.key;
+            light.set(live);
+            assert.notEqual(light.key,previous);
+            assert.equal(light.u.frozen.value,temp<0);
+            assert.equal(light.u.ice.value,temp<0?ice:null);
+            let sprays=0;
+            world.fountain.update=()=>sprays++;
+            world.setMotion(27.5,'explore',live,false);
+            light.reflect(null,world,camera,live,true);
+            world.layout(camera,live);
+            assert.equal(light.u.useMirror.value,Number(tier>0 && temp>=0));
+            assert.equal(world.plume.visible,temp>=0);
+            assert.equal(sprays>0,temp>=0);
         }
     }
     nav.controls.dispose();
@@ -1063,6 +1085,18 @@ test('clock, foliage, sunrise and daylight follow Reading, including BST',()=>{
     assert.equal(dark.traffic,false);
     assert.equal(dark.lamps,1);
     assert.equal(dark.temperature,8);
+});
+test('only Snow and live readings strictly below freezing ice over the lake',()=>{
+    const reading=(temperature_2m,weather_code=0)=>({temperature_2m,weather_code,precipitation:0,cloud_cover:70});
+    assert.equal(atmosphere('snow',reading(7)).frozen,true);
+    for(const key of ['day','night','sunset','mist','rain'])
+        assert.equal(atmosphere(key,reading(-5)).frozen,false);
+    for(const t of [-5,-.1,-0,0,.1,7])
+        assert.equal(atmosphere('live',reading(t)).frozen,t<0);
+    assert.equal(atmosphere('live',reading(-.1)).temperature,-.1);
+    assert.equal(atmosphere('live',null).frozen,false);
+    const flurries=atmosphere('live',reading(1,71));
+    assert.ok(flurries.snow>0 && !flurries.frozen);
 });
 test('weather caching rejects stale feeds and survives service or storage failures',async()=>{
     const fetch=globalThis.fetch;
