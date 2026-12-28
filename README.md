@@ -8,7 +8,7 @@ An independent exterior study of the five buildings around the lake at Thames Va
 
 ## Visit the campus
 
-[Download the 45-second film in 1080p](https://github.com/guygregory/tvp-astra/releases/download/v1.3.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.3.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [See all nine shots and exact cut times](ThamesValleyPark/Cinematic/README.md) · [Open the live 3D tour](https://tvp.guygregory.com/)
+[Download the 45-second film in 1080p at 48 fps](https://github.com/guygregory/tvp-astra/releases/download/v1.4.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.4.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [See all nine shots and exact cut times](ThamesValleyPark/Cinematic/README.md) · [Open the live 3D tour](https://tvp.guygregory.com/)
 
 The welcome screen and the [Building 1 preset](https://tvp.guygregory.com/#building-1) share a straight-on view of the main entrance. Portrait screens show more sky and foreground so both wings stay visible. Choose **Play cinematic** to start the 45-second tour with *Synergy in Motion*. The camera rises beside the freestanding Microsoft sign at the roundabout, then cuts to all five buildings around the lake. The camera and music share a clock. Select the speaker or press **M** to mute or restore the music.
 
@@ -52,7 +52,7 @@ git lfs pull
 
 Read the opening notes in Blender’s Text Editor. Collection 00 holds the cameras and lighting. Collections 01–05 hold the office envelopes. Collection 16 contains the lodge and two moving arms. Collection 17 contains the entrance sign, rail, kerbs and planting. Collection 99 supplies the linked mesh library. **Summer foliage** in Scene custom properties selects full or bare deciduous trees.
 
-The timeline covers frames 1–1080 at 24 fps. The lake camera’s handle at 1081 matches the first aerial frame at 121. The five-second entrance shot plays between those views on each loop. Camera markers carry the cut. Scrub the timeline to inspect the animation. The website runs its own real-time version and needs no video file.
+The packed Blender timeline covers frames 1–1080 at 24 fps. The [48 fps film](ThamesValleyPark/Cinematic/README.md) includes an additional render halfway through each frame interval. The lake camera’s handle at 1081 matches the first aerial frame at 121. The five-second entrance shot plays between those views on each loop. Camera markers carry the cut. Scrub the timeline to inspect the animation. The website runs its own real-time version and needs no video file.
 
 ## Run the website locally
 
