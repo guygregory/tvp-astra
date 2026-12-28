@@ -1,6 +1,6 @@
 # Thames Valley Park cinematic
 
-[**Download the 1080p film**](https://github.com/guygregory/tvp-astra/releases/download/v1.2.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.2.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [Download the smaller preview](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Cinematic/Thames-Valley-Park-Preview.mp4) · [Open the interactive tour](https://tvp.guygregory.com/)
+[**Download the 1080p film**](https://github.com/guygregory/tvp-astra/releases/download/v1.3.0/Thames-Valley-Park-1080p.mp4) · [ProRes editing master](https://github.com/guygregory/tvp-astra/releases/download/v1.3.0/Thames-Valley-Park-1080p-ProRes-HQ.mov) · [Download the smaller preview](https://media.githubusercontent.com/media/guygregory/tvp-astra/main/ThamesValleyPark/Cinematic/Thames-Valley-Park-Preview.mp4) · [Open the interactive tour](https://tvp.guygregory.com/)
 
 The 45-second film follows nine cameras around the campus. Blender Cycles rendered the 1,080 frames at 1920 × 1080. A separate pass adds the fountain spray, reflections and ripples. Both HD downloads run at 24 fps with 48 kHz stereo sound.
 
@@ -13,6 +13,10 @@ The tour starts on the freestanding sign at the roundabout. All five buildings c
 The [timing sheet](Thames-Valley-Park-Scene-Times.csv) gives the exact cuts in seconds, milliseconds and frames. The [Audacity labels](Thames-Valley-Park-Audacity-Labels.txt) mark the same nine regions from the start of the soundtrack. The opening screen sits outside the 45-second edit.
 
 ## Film editions
+
+[v1.3.0](https://github.com/guygregory/tvp-astra/releases/tag/v1.3.0) removes flashes from the steel railings on Building 4 in shot 2 (00:05.000–00:10.000). All 120 frames were rendered again using the original camera path and [Reading skyline](Horizon/README.md). The other eight shots and the full soundtrack carry over from v1.2.0.
+
+To inspect the finish in Blender 4.5, open the packed model and run [rail_finish.py](rail_finish.py) in the Scripting workspace. It sets the render range to frames 121–240 and applies a brushed finish to the railings in memory. The film uses eight samples per pixel across the full frame and a separate pass over Building 4 at twice the linear resolution with 24 samples per pixel. The web viewer and packed model are unchanged.
 
 [v1.2.0](https://github.com/guygregory/tvp-astra/releases/tag/v1.2.0) replaces the repeating dark line on the roads with fine asphalt grain. Shots 1, 3, 5 and 7 were rendered again. Both formats reuse shots 2, 4, 6, 8 and 9 and the full soundtrack from v1.1.0. The camera moves and cut times are unchanged.
 
